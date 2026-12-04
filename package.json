@@ -1,0 +1,96 @@
+{
+  "name": "smartcommit",
+  "displayName": "SmartCommit",
+  "description": "AI-powered commit messages, generated instantly from your staged changes.",
+  "version": "0.0.1",
+  "publisher": "smartcommit",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "icon": "icon.png",
+  "contributes": {
+    "commands": [
+      {
+        "command": "smartcommit.generateCommit",
+        "title": "SmartCommit: Generate Commit Message",
+        "icon": "$(sparkle)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "smartcommit.generateCommit",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SmartCommit",
+      "properties": {
+        "smartcommit.provider": {
+          "type": "string",
+          "enum": [
+            "openai",
+            "anthropic",
+            "gemini",
+            "ollama"
+          ],
+          "default": "anthropic",
+          "description": "AI provider to use for generating commit messages."
+        },
+        "smartcommit.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "API key for the selected provider (stored securely; prefer using the SecretStorage prompt)."
+        },
+        "smartcommit.commitStyle": {
+          "type": "string",
+          "enum": [
+            "conventional",
+            "descriptive",
+            "minimal"
+          ],
+          "default": "conventional",
+          "description": "Style of the generated commit message."
+        },
+        "smartcommit.model": {
+          "type": "string",
+          "default": "",
+          "description": "Specific model name to use (e.g. gpt-4o-mini, claude-sonnet)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "^20.0.0",
+    "@types/mocha": "^10.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint": "^8.0.0",
+    "typescript": "^5.3.0",
+    "@vscode/test-electron": "^2.3.0",
+    "mocha": "^10.2.0",
+    "glob": "^10.3.0"
+  },
+  "dependencies": {
+    "simple-git": "^3.21.0"
+  }
+}
