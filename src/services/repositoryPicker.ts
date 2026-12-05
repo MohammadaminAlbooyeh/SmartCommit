@@ -5,10 +5,15 @@ export interface GitRepository {
   rootUri: vscode.Uri;
   inputBox: { value: string };
   commit(message: string): Promise<void>;
+  state: {
+    indexChanges: unknown[];
+    onDidChange: vscode.Event<void>;
+  };
 }
 
-interface GitApi {
+export interface GitApi {
   repositories: GitRepository[];
+  onDidOpenRepository: vscode.Event<GitRepository>;
   getRepository(uri: vscode.Uri): GitRepository | null;
 }
 

@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 import { CommitStyle, getConfig } from '../services/configService';
 import { GitService } from '../services/gitService';
-import { PROVIDER_MODEL_ID, listModels, runPrompt } from '../services/modelService';
-import { pickRepository } from '../services/repositoryPicker';
+import { listModels, providerModelId, runPrompt } from '../services/modelService';
+import { GitRepository, getGitApi, pickRepository } from '../services/repositoryPicker';
 import { buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
 import { logError } from '../utils/logger';
 
@@ -32,6 +32,48 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         }
       })
     );
+    this.watchRepositories();
+  }
+
+  /** Keeps the "N files staged" line current as the user stages and commits. */
+  private watchRepositories(): void {
+    const api = getGitApi();
+    if (!api) {
+      // The git extension may activate after us; try again shortly.
+      setTimeout(() => this.watchRepositories(), 2000);
+      return;
+    }
+    const watch = (repo: GitRepository) =>
+      this.context.subscriptions.push(repo.state.onDidChange(() => this.sendStatus()));
+    api.repositories.forEach(watch);
+    this.context.subscriptions.push(
+      api.onDidOpenRepository((repo) => {
+        watch(repo);
+        this.sendStatus();
+      })
+    );
+    this.sendStatus();
+  }
+
+  private async sendStatus(): Promise<void> {
+    if (!this.view) {
+      return;
+    }
+    const api = getGitApi();
+    const repos = api?.repositories ?? [];
+    if (repos.length === 0) {
+      this.post({ type: 'status', repo: '', staged: 0, hasRepo: false });
+      return;
+    }
+    const activeUri = vscode.window.activeTextEditor?.document.uri;
+    const repo = (activeUri && api?.getRepository(activeUri)) || repos[0];
+    this.post({
+      type: 'status',
+      repo: repo.rootUri.path.split('/').pop() ?? '',
+      staged: repo.state.indexChanges.length,
+      hasRepo: true,
+      multiple: repos.length > 1,
+    });
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -41,6 +83,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     view.webview.html = this.html(view.webview, mediaUri);
     view.webview.onDidReceiveMessage((msg: FromWebview) => this.onMessage(msg));
     view.onDidDispose(() => this.running?.cancel());
+    view.onDidChangeVisibility(() => view.visible && this.sendStatus());
   }
 
   private post(message: unknown): void {
@@ -53,13 +96,15 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     }
     const models = await listModels();
     const saved = this.context.globalState.get<string>(SELECTED_MODEL_KEY);
-    const selected = models.some((m) => m.id === saved) ? saved : PROVIDER_MODEL_ID;
+    const selected = models.some((m) => m.id === saved) ? saved : providerModelId(getConfig().provider);
     this.post({ type: 'models', models, selected, style: getConfig().commitStyle });
   }
 
   private async onMessage(msg: FromWebview): Promise<void> {
     switch (msg.type) {
       case 'ready':
+        this.sendStatus();
+        return this.sendModels();
       case 'refreshModels':
         return this.sendModels();
       case 'selectModel':
@@ -148,6 +193,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     try {
       await repo.commit(message.trim());
       this.post({ type: 'committed' });
+      this.sendStatus();
       vscode.window.showInformationMessage('SmartCommit: Changes committed.');
     } catch (error) {
       logError('Panel: commit failed', error);
@@ -179,31 +225,53 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
 <link href="${css}" rel="stylesheet">
 </head>
 <body>
-  <label for="draft">Your commit message</label>
-  <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words (any language). Leave empty to write it from the staged diff."></textarea>
+  <header class="status" id="status">
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">Looking for a git repository…</span>
+  </header>
 
-  <div class="row">
-    <select id="model" title="Model or agent"></select>
-    <button id="refresh" class="icon" title="Refresh model list">↻</button>
-  </div>
-  <div class="row">
-    <select id="style" title="Commit style">
-      <option value="conventional">Conventional</option>
-      <option value="minimal">Concise</option>
-      <option value="descriptive">Descriptive</option>
-      <option value="formal">Formal</option>
-    </select>
-    <button id="improve">Improve ✨</button>
-    <button id="cancel" class="secondary" hidden>Stop</button>
-  </div>
+  <section>
+    <label for="draft" class="section-title">Your message</label>
+    <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
+  </section>
 
-  <div id="error" class="error" hidden></div>
+  <section>
+    <div class="section-title">Model</div>
+    <div class="row">
+      <select id="model" title="Model or agent"></select>
+      <button id="refresh" class="icon-button" title="Refresh model list" aria-label="Refresh model list">↻</button>
+    </div>
+  </section>
 
-  <label for="result">Improved message</label>
-  <textarea id="result" rows="6" placeholder="The improved message appears here. You can edit it."></textarea>
+  <section>
+    <div class="section-title">Style</div>
+    <div class="segmented" id="style" role="radiogroup" aria-label="Commit style">
+      <button role="radio" data-style="conventional" title="type(scope): description">Conventional</button>
+      <button role="radio" data-style="minimal" title="One short line">Concise</button>
+      <button role="radio" data-style="descriptive" title="Summary plus explanatory body">Descriptive</button>
+      <button role="radio" data-style="formal" title="Precise, imperative, full sentences">Formal</button>
+    </div>
+  </section>
 
-  <div class="row">
-    <button id="commit">Commit</button>
+  <button id="improve" class="primary wide">
+    <span class="spinner" aria-hidden="true"></span>
+    <span id="improveLabel">Improve ✨</span>
+  </button>
+  <div class="hint">⌘/Ctrl + Enter</div>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <section id="resultSection">
+    <div class="result-header">
+      <label for="result" class="section-title">Commit message</label>
+      <span id="counter" class="counter"></span>
+      <button id="copy" class="icon-button small" title="Copy" aria-label="Copy message">⧉</button>
+    </div>
+    <textarea id="result" rows="6" dir="auto" placeholder="The improved message appears here. You can edit it before committing."></textarea>
+  </section>
+
+  <div class="row actions">
+    <button id="commit" class="primary">✓ Commit</button>
     <button id="toScm" class="secondary">Send to commit box</button>
   </div>
   <script nonce="${nonce}" src="${js}"></script>

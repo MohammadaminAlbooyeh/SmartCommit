@@ -8,21 +8,53 @@
   const draft = $('draft');
   const result = $('result');
   const model = $('model');
-  const style = $('style');
+  const styleGroup = $('style');
   const improve = $('improve');
-  const cancel = $('cancel');
+  const improveLabel = $('improveLabel');
   const commit = $('commit');
   const toScm = $('toScm');
   const error = $('error');
+  const counter = $('counter');
+  const status = $('status');
+  const statusText = $('statusText');
 
-  // Keep the typed text when the panel is hidden and shown again.
+  const SUMMARY_LIMIT = 72;
+  let busy = false;
+  let staged = 0;
+
+  // Keep typed text and choices when the panel is hidden and shown again.
   const state = vscode.getState() || {};
   draft.value = state.draft || '';
   result.value = state.result || '';
-  const save = () => vscode.setState({ draft: draft.value, result: result.value, style: style.value });
-  draft.addEventListener('input', save);
-  result.addEventListener('input', save);
-  style.addEventListener('change', save);
+  let style = state.style || 'conventional';
+
+  const save = () => vscode.setState({ draft: draft.value, result: result.value, style });
+
+  function setStyle(/** @type {string} */ value) {
+    style = value;
+    for (const b of styleGroup.querySelectorAll('button')) {
+      b.setAttribute('aria-checked', String(b.dataset.style === value));
+    }
+    save();
+  }
+
+  function updateCounter() {
+    const first = result.value.split('\n')[0];
+    counter.textContent = first ? `${first.length}/${SUMMARY_LIMIT}` : '';
+    counter.classList.toggle('over', first.length > SUMMARY_LIMIT);
+    counter.title = first.length > SUMMARY_LIMIT ? 'The first line is longer than 72 characters' : 'Length of the first line';
+  }
+
+  function updateButtons() {
+    improve.disabled = false;
+    improve.classList.toggle('busy', busy);
+    improveLabel.textContent = busy ? 'Stop' : 'Improve ✨';
+    improve.title = busy ? 'Stop generating' : 'Improve the message with the selected model';
+    const message = (result.value || draft.value).trim();
+    commit.disabled = busy || !message || staged === 0;
+    commit.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes with this message';
+    toScm.disabled = busy || !message;
+  }
 
   /** @param {string} [text] */
   function showError(text) {
@@ -30,11 +62,30 @@
     error.textContent = text || '';
   }
 
-  improve.addEventListener('click', () => {
-    showError();
-    vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style: style.value });
+  draft.addEventListener('input', () => {
+    save();
+    updateButtons();
   });
-  cancel.addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
+  result.addEventListener('input', () => {
+    save();
+    updateCounter();
+    updateButtons();
+  });
+  styleGroup.addEventListener('click', (/** @type {MouseEvent} */ e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('button');
+    if (b) {
+      setStyle(b.dataset.style);
+    }
+  });
+
+  improve.addEventListener('click', () => {
+    if (busy) {
+      vscode.postMessage({ type: 'cancel' });
+      return;
+    }
+    showError();
+    vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style });
+  });
   $('refresh').addEventListener('click', () => vscode.postMessage({ type: 'refreshModels' }));
   model.addEventListener('change', () => vscode.postMessage({ type: 'selectModel', modelId: model.value }));
   commit.addEventListener('click', () => {
@@ -42,10 +93,18 @@
     vscode.postMessage({ type: 'commit', message: result.value || draft.value });
   });
   toScm.addEventListener('click', () => vscode.postMessage({ type: 'toScm', message: result.value || draft.value }));
+  $('copy').addEventListener('click', async () => {
+    const text = result.value || draft.value;
+    if (text) {
+      await navigator.clipboard.writeText(text);
+      $('copy').textContent = '✓';
+      setTimeout(() => ($('copy').textContent = '⧉'), 1200);
+    }
+  });
 
-  // Ctrl/Cmd+Enter in the draft runs Improve.
   draft.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !improve.disabled) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !busy) {
+      e.preventDefault();
       improve.click();
     }
   });
@@ -54,32 +113,60 @@
     const msg = event.data;
     switch (msg.type) {
       case 'models': {
-        model.replaceChildren(
-          ...msg.models.map((/** @type {{id:string,label:string,detail:string}} */ m) => {
-            const opt = document.createElement('option');
-            opt.value = m.id;
-            opt.textContent = m.detail && !m.label.startsWith('SmartCommit') ? `${m.label} (${m.detail})` : m.label;
-            return opt;
-          })
-        );
+        /** @type {Map<string, HTMLOptGroupElement>} */
+        const groups = new Map();
+        for (const m of msg.models) {
+          let group = groups.get(m.group);
+          if (!group) {
+            group = document.createElement('optgroup');
+            group.label = m.group;
+            groups.set(m.group, group);
+          }
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.detail ? `${m.label} · ${m.detail}` : m.label;
+          group.appendChild(opt);
+        }
+        model.replaceChildren(...groups.values());
         model.value = msg.selected;
-        style.value = state.style || msg.style;
+        if (!state.style) {
+          setStyle(msg.style);
+        }
+        break;
+      }
+      case 'status': {
+        staged = msg.staged;
+        status.classList.toggle('ok', msg.hasRepo && staged > 0);
+        status.classList.toggle('warn', !msg.hasRepo || staged === 0);
+        const where = msg.multiple && msg.repo ? ` in ${msg.repo}` : '';
+        statusText.textContent = !msg.hasRepo
+          ? 'No git repository open'
+          : staged === 0
+          ? `Nothing staged${where} — stage files to commit`
+          : `${staged} file${staged === 1 ? '' : 's'} staged${where}`;
+        updateButtons();
         break;
       }
       case 'busy':
-        improve.disabled = msg.busy;
-        commit.disabled = msg.busy;
-        cancel.hidden = !msg.busy;
-        if (msg.busy) {
+        busy = msg.busy;
+        if (busy) {
           result.value = '';
+          updateCounter();
         }
+        updateButtons();
         break;
       case 'chunk':
         result.value = msg.text;
+        updateCounter();
         break;
       case 'done':
         result.value = msg.text;
+        result.classList.remove('fresh');
+        void result.offsetWidth; // restart the highlight animation
+        result.classList.add('fresh');
+        updateCounter();
         save();
+        updateButtons();
         break;
       case 'error':
         showError(msg.message);
@@ -87,10 +174,15 @@
       case 'committed':
         draft.value = '';
         result.value = '';
+        updateCounter();
         save();
+        updateButtons();
         break;
     }
   });
 
+  setStyle(style);
+  updateCounter();
+  updateButtons();
   vscode.postMessage({ type: 'ready' });
 })();

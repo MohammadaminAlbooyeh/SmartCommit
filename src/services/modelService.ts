@@ -1,31 +1,46 @@
 import * as vscode from 'vscode';
-import { getApiKey, getConfig } from './configService';
+import { PROVIDERS, Provider, getApiKey, getConfig } from './configService';
 import { createProvider } from './providerFactory';
 
-/** Id of the entry that uses SmartCommit's own configured provider. */
-export const PROVIDER_MODEL_ID = 'smartcommit:provider';
+/** Ids of SmartCommit's own providers look like 'provider:gemini'. */
+const PROVIDER_PREFIX = 'provider:';
+
+const PROVIDER_LABELS: Record<Provider, string> = {
+  gemini: 'Gemini (free tier)',
+  anthropic: 'Anthropic Claude',
+  openai: 'OpenAI',
+  ollama: 'Ollama (local, free)',
+};
+
+export function providerModelId(provider: Provider): string {
+  return `${PROVIDER_PREFIX}${provider}`;
+}
+
 const LM_PREFIX = 'lm:';
 
 export interface ModelChoice {
   id: string;
   label: string;
+  /** Shown after the label, e.g. the model name or vendor. Empty for none. */
   detail: string;
+  group: 'SmartCommit' | 'VS Code models';
 }
 
 /** Every chat model VS Code exposes (Copilot and other agents), plus SmartCommit's own provider. */
 export async function listModels(): Promise<ModelChoice[]> {
   const config = getConfig();
-  const choices: ModelChoice[] = [
-    {
-      id: PROVIDER_MODEL_ID,
-      label: `SmartCommit: ${config.provider}${config.model ? ` (${config.model})` : ''}`,
-      detail: 'Provider from SmartCommit settings',
-    },
-  ];
+  // Gemini first: it has a free tier. Then the provider from settings, then the rest.
+  const order = [...new Set<Provider>(['gemini', config.provider, ...PROVIDERS])];
+  const choices: ModelChoice[] = order.map((p) => ({
+    id: providerModelId(p),
+    label: PROVIDER_LABELS[p],
+    detail: p === config.provider && config.model ? config.model : '',
+    group: 'SmartCommit',
+  }));
   try {
     const models = await vscode.lm.selectChatModels();
     for (const m of models) {
-      choices.push({ id: `${LM_PREFIX}${m.id}`, label: m.name, detail: m.vendor });
+      choices.push({ id: `${LM_PREFIX}${m.id}`, label: m.name, detail: m.vendor, group: 'VS Code models' });
     }
   } catch {
     // Language Model API unavailable; only the provider entry is offered.
@@ -63,12 +78,21 @@ export async function runPrompt(
     return text;
   }
 
-  const config = getConfig();
-  const apiKey = await getApiKey(context, config.provider);
-  if (apiKey === undefined) {
-    throw new Error(`An API key for ${config.provider} is required.`);
+  if (!modelId.startsWith(PROVIDER_PREFIX)) {
+    throw new Error('Unknown model. Pick one from the list.');
   }
-  const text = await createProvider(config, apiKey).generateCommitMessage(prompt);
+  const provider = modelId.slice(PROVIDER_PREFIX.length) as Provider;
+  if (!PROVIDERS.includes(provider)) {
+    throw new Error(`Unknown provider "${provider}".`);
+  }
+  const config = getConfig();
+  // The model setting belongs to the configured provider; other providers use their default.
+  const model = provider === config.provider ? config.model : '';
+  const apiKey = await getApiKey(context, provider);
+  if (apiKey === undefined) {
+    throw new Error(`An API key for ${provider} is required. Run "SmartCommit: Set API Key".`);
+  }
+  const text = await createProvider({ ...config, provider, model }, apiKey).generateCommitMessage(prompt);
   onChunk(text);
   return text;
 }
