@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 export interface GitRepository {
   rootUri: vscode.Uri;
   inputBox: { value: string };
+  commit(message: string): Promise<void>;
 }
 
 interface GitApi {

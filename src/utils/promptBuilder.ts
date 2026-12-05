@@ -46,3 +46,37 @@ export function cleanCommitMessage(raw: string): string {
   const fenced = raw.trim().match(/^```[\w-]*\n([\s\S]*?)\n```$/);
   return (fenced ? fenced[1] : raw).trim();
 }
+
+/**
+ * Prompt for the commit panel: rewrite the user's draft (if any) into a good
+ * commit message, using the staged diff (if any) as context.
+ */
+export function buildImprovePrompt(draft: string, diff: string, style: CommitStyle): string {
+  const lines = [
+    'You are an expert software engineer helping write a git commit message.',
+    STYLE_INSTRUCTIONS[style] ?? STYLE_INSTRUCTIONS.conventional,
+  ];
+  if (draft.trim()) {
+    lines.push(
+      "Rewrite the user's draft into a clear, well-formed commit message.",
+      "Keep the user's intent and any details they mention; fix wording, grammar and format.",
+      'Write the message in English, even if the draft is in another language.',
+      '',
+      'Draft:',
+      draft.trim()
+    );
+  } else {
+    lines.push('Write a commit message for the staged changes below.');
+  }
+  if (diff.trim()) {
+    lines.push(
+      '',
+      'Staged diff (use it to make the message accurate, but do not invent changes):',
+      '```diff',
+      diff,
+      '```'
+    );
+  }
+  lines.push('', 'Respond with only the commit message, no explanations or markdown formatting.');
+  return lines.join('\n');
+}

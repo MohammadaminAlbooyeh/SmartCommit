@@ -16,8 +16,13 @@ suite('SmartCommit Extension Test Suite', () => {
       'smartcommit.regenerateCommit',
       'smartcommit.setApiKey',
       'smartcommit.clearApiKey',
+      'smartcommit.openPanel',
     ]) {
       assert.ok(commands.includes(id), `${id} is not registered`);
     }
+  });
+
+  test('Commit panel opens without errors', async () => {
+    await vscode.commands.executeCommand('smartcommit.openPanel');
   });
 });

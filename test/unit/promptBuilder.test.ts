@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { buildCommitPrompt, cleanCommitMessage, truncateDiff } from '../../src/utils/promptBuilder';
+import { buildCommitPrompt, buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../../src/utils/promptBuilder';
 
 suite('promptBuilder', () => {
   const diff = 'diff --git a/x b/x\n+hello';
@@ -46,5 +46,25 @@ suite('promptBuilder', () => {
   test('cleanCommitMessage strips a code fence', () => {
     assert.strictEqual(cleanCommitMessage('```text\nfeat: x\n```'), 'feat: x');
     assert.strictEqual(cleanCommitMessage('  fix: y \n'), 'fix: y');
+  });
+
+  test('improve prompt includes the draft and the diff', () => {
+    const prompt = buildImprovePrompt('fixed the login bug', diff, 'conventional');
+    assert.ok(prompt.includes('fixed the login bug'));
+    assert.ok(prompt.includes(diff));
+    assert.ok(prompt.includes('Rewrite'));
+  });
+
+  test('improve prompt without a draft writes from the diff', () => {
+    const prompt = buildImprovePrompt('  ', diff, 'minimal');
+    assert.ok(!prompt.includes('Draft:'));
+    assert.ok(prompt.includes(diff));
+  });
+
+  test('improve prompt without a diff still rewrites the draft', () => {
+    const prompt = buildImprovePrompt('باگ لاگین رو درست کردم', '', 'formal');
+    assert.ok(prompt.includes('باگ لاگین رو درست کردم'));
+    assert.ok(!prompt.includes('```diff'));
+    assert.ok(prompt.includes('in English'));
   });
 });

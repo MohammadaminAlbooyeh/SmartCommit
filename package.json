@@ -5,7 +5,7 @@
   "version": "0.0.1",
   "publisher": "smartcommit",
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.90.0"
   },
   "categories": [
     "SCM Providers",
@@ -32,6 +32,10 @@
       {
         "command": "smartcommit.clearApiKey",
         "title": "SmartCommit: Clear API Key"
+      },
+      {
+        "command": "smartcommit.openPanel",
+        "title": "SmartCommit: Open Commit Panel"
       }
     ],
     "menus": {
@@ -116,6 +120,15 @@
           "description": "Base URL of the local Ollama server."
         }
       }
+    },
+    "views": {
+      "scm": [
+        {
+          "type": "webview",
+          "id": "smartcommit.panel",
+          "name": "SmartCommit"
+        }
+      ]
     }
   },
   "scripts": {
@@ -130,7 +143,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.0",
     "@types/node": "^20.0.0",
-    "@types/vscode": "^1.85.0",
+    "@types/vscode": "~1.90.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
     "@vscode/test-electron": "^3.1.0",

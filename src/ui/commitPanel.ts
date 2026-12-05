@@ -1,0 +1,225 @@
+import * as vscode from 'vscode';
+import { CommitStyle, getConfig } from '../services/configService';
+import { GitService } from '../services/gitService';
+import { PROVIDER_MODEL_ID, listModels, runPrompt } from '../services/modelService';
+import { pickRepository } from '../services/repositoryPicker';
+import { buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
+import { logError } from '../utils/logger';
+
+const SELECTED_MODEL_KEY = 'smartcommit.panel.model';
+
+type FromWebview =
+  | { type: 'ready' }
+  | { type: 'refreshModels' }
+  | { type: 'selectModel'; modelId: string }
+  | { type: 'improve'; draft: string; modelId: string; style: CommitStyle }
+  | { type: 'cancel' }
+  | { type: 'commit'; message: string }
+  | { type: 'toScm'; message: string };
+
+export class CommitPanelProvider implements vscode.WebviewViewProvider {
+  static readonly viewId = 'smartcommit.panel';
+
+  private view?: vscode.WebviewView;
+  private running?: vscode.CancellationTokenSource;
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    context.subscriptions.push(
+      vscode.lm.onDidChangeChatModels(() => this.sendModels()),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('smartcommit')) {
+          this.sendModels();
+        }
+      })
+    );
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    const mediaUri = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+    view.webview.options = { enableScripts: true, localResourceRoots: [mediaUri] };
+    view.webview.html = this.html(view.webview, mediaUri);
+    view.webview.onDidReceiveMessage((msg: FromWebview) => this.onMessage(msg));
+    view.onDidDispose(() => this.running?.cancel());
+  }
+
+  private post(message: unknown): void {
+    this.view?.webview.postMessage(message);
+  }
+
+  private async sendModels(): Promise<void> {
+    if (!this.view) {
+      return;
+    }
+    const models = await listModels();
+    const saved = this.context.globalState.get<string>(SELECTED_MODEL_KEY);
+    const selected = models.some((m) => m.id === saved) ? saved : PROVIDER_MODEL_ID;
+    this.post({ type: 'models', models, selected, style: getConfig().commitStyle });
+  }
+
+  private async onMessage(msg: FromWebview): Promise<void> {
+    switch (msg.type) {
+      case 'ready':
+      case 'refreshModels':
+        return this.sendModels();
+      case 'selectModel':
+        await this.context.globalState.update(SELECTED_MODEL_KEY, msg.modelId);
+        return;
+      case 'improve':
+        return this.improve(msg.draft, msg.modelId, msg.style);
+      case 'cancel':
+        this.running?.cancel();
+        return;
+      case 'commit':
+        return this.commit(msg.message);
+      case 'toScm':
+        return this.toScm(msg.message);
+    }
+  }
+
+  private async improve(draft: string, modelId: string, style: CommitStyle): Promise<void> {
+    this.running?.cancel();
+    const cts = new vscode.CancellationTokenSource();
+    this.running = cts;
+    this.post({ type: 'busy', busy: true });
+    try {
+      const diff = await this.stagedDiff();
+      if (!draft.trim() && !diff.trim()) {
+        throw new Error('Write a draft or stage some changes first.');
+      }
+      const prompt = buildImprovePrompt(draft, diff, style);
+      const result = await runPrompt(
+        this.context,
+        modelId,
+        prompt,
+        (text) => this.post({ type: 'chunk', text }),
+        cts.token
+      );
+      if (!cts.token.isCancellationRequested) {
+        const message = cleanCommitMessage(result);
+        if (!message) {
+          throw new Error('The model returned an empty message.');
+        }
+        this.post({ type: 'done', text: message });
+      }
+    } catch (error) {
+      if (!cts.token.isCancellationRequested) {
+        logError('Panel: improve failed', error);
+        this.post({ type: 'error', message: describeError(error) });
+      }
+    } finally {
+      if (this.running === cts) {
+        this.running = undefined;
+      }
+      cts.dispose();
+      this.post({ type: 'busy', busy: false });
+    }
+  }
+
+  /** Staged diff of the current repository, or '' if there is none. */
+  private async stagedDiff(): Promise<string> {
+    const repo = await pickRepository();
+    const root = repo?.rootUri.fsPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!root) {
+      return '';
+    }
+    const git = new GitService(root);
+    if (!(await git.isGitRepository()) || !(await git.hasStagedChanges())) {
+      return '';
+    }
+    const config = getConfig();
+    return truncateDiff(await git.getStagedDiff(config.excludeFiles), config.maxDiffChars);
+  }
+
+  private async commit(message: string): Promise<void> {
+    if (!message.trim()) {
+      this.post({ type: 'error', message: 'The commit message is empty.' });
+      return;
+    }
+    const repo = await pickRepository();
+    if (!repo) {
+      this.post({ type: 'error', message: 'No git repository found.' });
+      return;
+    }
+    if (!(await new GitService(repo.rootUri.fsPath).hasStagedChanges())) {
+      this.post({ type: 'error', message: 'No staged changes to commit. Stage files first.' });
+      return;
+    }
+    try {
+      await repo.commit(message.trim());
+      this.post({ type: 'committed' });
+      vscode.window.showInformationMessage('SmartCommit: Changes committed.');
+    } catch (error) {
+      logError('Panel: commit failed', error);
+      this.post({ type: 'error', message: describeError(error) });
+    }
+  }
+
+  private async toScm(message: string): Promise<void> {
+    const repo = await pickRepository();
+    if (repo) {
+      repo.inputBox.value = message.trim();
+      await vscode.commands.executeCommand('workbench.view.scm');
+    } else {
+      await vscode.env.clipboard.writeText(message.trim());
+      vscode.window.showInformationMessage('SmartCommit: Message copied to clipboard.');
+    }
+  }
+
+  private html(webview: vscode.Webview, mediaUri: vscode.Uri): string {
+    const nonce = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    const css = webview.asWebviewUri(vscode.Uri.joinPath(mediaUri, 'panel.css'));
+    const js = webview.asWebviewUri(vscode.Uri.joinPath(mediaUri, 'panel.js'));
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="${css}" rel="stylesheet">
+</head>
+<body>
+  <label for="draft">Your commit message</label>
+  <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words (any language). Leave empty to write it from the staged diff."></textarea>
+
+  <div class="row">
+    <select id="model" title="Model or agent"></select>
+    <button id="refresh" class="icon" title="Refresh model list">↻</button>
+  </div>
+  <div class="row">
+    <select id="style" title="Commit style">
+      <option value="conventional">Conventional</option>
+      <option value="minimal">Concise</option>
+      <option value="descriptive">Descriptive</option>
+      <option value="formal">Formal</option>
+    </select>
+    <button id="improve">Improve ✨</button>
+    <button id="cancel" class="secondary" hidden>Stop</button>
+  </div>
+
+  <div id="error" class="error" hidden></div>
+
+  <label for="result">Improved message</label>
+  <textarea id="result" rows="6" placeholder="The improved message appears here. You can edit it."></textarea>
+
+  <div class="row">
+    <button id="commit">Commit</button>
+    <button id="toScm" class="secondary">Send to commit box</button>
+  </div>
+  <script nonce="${nonce}" src="${js}"></script>
+</body>
+</html>`;
+  }
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof vscode.LanguageModelError) {
+    if (error.code === vscode.LanguageModelError.NoPermissions.name) {
+      return 'Permission to use this model was not granted.';
+    }
+    if (error.code === vscode.LanguageModelError.Blocked.name) {
+      return 'The request was blocked (quota or content filter). Try again later or pick another model.';
+    }
+  }
+  return error instanceof Error ? error.message : String(error);
+}
