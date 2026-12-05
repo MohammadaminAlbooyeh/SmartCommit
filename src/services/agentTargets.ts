@@ -123,6 +123,8 @@ export async function sendToAgent(agentId: string, prompt: string): Promise<'ins
   if (!target) {
     throw new Error('Unknown agent. Pick one from the list.');
   }
+  // Always on the clipboard too: an agent that is busy or has text in its input ignores inserted text.
+  await vscode.env.clipboard.writeText(prompt);
   try {
     return (await target.send(prompt, target.extensionId)) ? 'inserted' : 'copied';
   } catch {

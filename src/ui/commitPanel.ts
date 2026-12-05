@@ -338,7 +338,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       const outcome = await sendToAgent(agentId, prompt);
       this.post({
         type: 'sent',
-        message: outcome === 'inserted' ? 'Sent to the agent’s input. Press Enter there to send.' : 'Copied. Click the agent’s input and press ⌘V (Ctrl+V), then Enter.',
+        message: outcome === 'inserted' ? 'Sent to the agent’s input and copied. Press Enter there; if it is not there, paste with ⌘V (Ctrl+V).' : 'Copied. Click the agent’s input and press ⌘V (Ctrl+V), then Enter.',
       });
     } catch (error) {
       logError('Panel: sending to agent failed', error);
