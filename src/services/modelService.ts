@@ -5,7 +5,7 @@ import { createProvider } from './providerFactory';
 /** Ids of SmartCommit's own providers look like 'provider:gemini'. */
 const PROVIDER_PREFIX = 'provider:';
 
-const PROVIDER_LABELS: Record<Provider, string> = {
+export const PROVIDER_LABELS: Record<Provider, string> = {
   gemini: 'Gemini (free tier)',
   anthropic: 'Anthropic Claude',
   openai: 'OpenAI',
@@ -24,7 +24,17 @@ export interface ModelChoice {
   /** Shown after the label, e.g. the model name or vendor. Empty for none. */
   detail: string;
   group: 'SmartCommit' | 'VS Code models';
+  /** Short faded note after the name, e.g. 'free'. Empty for none. */
+  badge: string;
 }
+
+/** Notes on cost and keys, shown faded in the model list. */
+const PROVIDER_BADGES: Record<Provider, string> = {
+  gemini: 'free tier · needs key',
+  anthropic: 'needs key',
+  openai: 'needs key',
+  ollama: 'free · no key',
+};
 
 /** Every chat model VS Code exposes (Copilot and other agents), plus SmartCommit's own provider. */
 export async function listModels(): Promise<ModelChoice[]> {
@@ -36,11 +46,13 @@ export async function listModels(): Promise<ModelChoice[]> {
     label: PROVIDER_LABELS[p],
     detail: p === config.provider && config.model ? config.model : '',
     group: 'SmartCommit',
+    badge: PROVIDER_BADGES[p],
   }));
   try {
     const models = await vscode.lm.selectChatModels();
     for (const m of models) {
-      choices.push({ id: `${LM_PREFIX}${m.id}`, label: m.name, detail: m.vendor, group: 'VS Code models' });
+      // Runs on the user's VS Code sign-in (e.g. Copilot): no key needed here.
+      choices.push({ id: `${LM_PREFIX}${m.id}`, label: m.name, detail: m.vendor, group: 'VS Code models', badge: 'free · no key' });
     }
   } catch {
     // Language Model API unavailable; only the provider entry is offered.

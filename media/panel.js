@@ -116,6 +116,98 @@
     onModelChanged();
   });
 
+  // Custom list over the hidden <select>: native option menus cannot fade part of a line.
+  const picker = $('picker');
+  const pickerButton = $('pickerButton');
+  const pickerLabel = $('pickerLabel');
+  const pickerList = $('pickerList');
+
+  /** @param {HTMLElement} el @param {string} text @param {string} badge */
+  function fillLine(el, text, badge) {
+    const name = document.createElement('span');
+    name.className = 'picker-name';
+    name.textContent = text;
+    el.replaceChildren(name);
+    if (badge) {
+      const tag = document.createElement('span');
+      tag.className = 'badge';
+      tag.textContent = badge;
+      el.appendChild(tag);
+    }
+  }
+
+  function renderPicker() {
+    pickerList.replaceChildren();
+    for (const group of model.querySelectorAll('optgroup')) {
+      const head = document.createElement('div');
+      head.className = 'picker-group';
+      head.textContent = group.label;
+      pickerList.appendChild(head);
+      for (const opt of group.querySelectorAll('option')) {
+        const item = document.createElement('div');
+        item.className = 'picker-item';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(opt.value === model.value));
+        item.dataset.value = opt.value;
+        item.tabIndex = -1;
+        fillLine(item, opt.textContent, opt.dataset.badge);
+        pickerList.appendChild(item);
+      }
+    }
+    const current = model.selectedOptions[0];
+    if (current) {
+      fillLine(pickerLabel, current.textContent, current.dataset.badge);
+    }
+  }
+
+  /** @param {boolean} open */
+  function setPickerOpen(open) {
+    pickerList.hidden = !open;
+    pickerButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      const sel = pickerList.querySelector('[aria-selected="true"]') || pickerList.querySelector('.picker-item');
+      sel?.focus();
+      sel?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /** @param {string} value */
+  function choose(value) {
+    model.value = value;
+    renderPicker();
+    setPickerOpen(false);
+    pickerButton.focus();
+    model.dispatchEvent(new Event('change'));
+  }
+
+  pickerButton.addEventListener('click', () => setPickerOpen(pickerList.hidden));
+  pickerList.addEventListener('click', (/** @type {MouseEvent} */ e) => {
+    const item = /** @type {HTMLElement} */ (e.target).closest('.picker-item');
+    if (item) {
+      choose(item.dataset.value);
+    }
+  });
+  pickerList.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+    const items = [...pickerList.querySelectorAll('.picker-item')];
+    const i = items.indexOf(/** @type {any} */ (document.activeElement));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      /** @type {any} */ (next)?.focus();
+    } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+      e.preventDefault();
+      choose(/** @type {any} */ (items[i]).dataset.value);
+    } else if (e.key === 'Escape') {
+      setPickerOpen(false);
+      pickerButton.focus();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!picker.contains(/** @type {Node} */ (e.target))) {
+      setPickerOpen(false);
+    }
+  });
+
   /** The SmartCommit provider of the selected model, or '' for a VS Code model. */
   const selectedProvider = () => (model.value.startsWith(PROVIDER_PREFIX) ? model.value.slice(PROVIDER_PREFIX.length) : '');
 
@@ -127,6 +219,7 @@
     sKey.value = '';
     const opt = model.selectedOptions[0];
     modelChipText.textContent = opt ? `Model: ${opt.textContent}` : 'Choose a model';
+    modelChipText.title = opt?.dataset.badge || '';
     modelChipWarn.textContent = '';
     sModelSummary.textContent = provider ? '' : 'This model comes from VS Code; it needs no key here.';
     if (provider) {
@@ -140,7 +233,7 @@
   function showPage(page) {
     homeView.hidden = page !== 'home';
     settingsView.hidden = page !== 'settings';
-    (page === 'home' ? draft : model).focus();
+    (page === 'home' ? draft : pickerButton).focus();
   }
   $('openSettings').addEventListener('click', () => showPage('settings'));
   $('modelChip').addEventListener('click', () => showPage('settings'));
@@ -206,10 +299,12 @@
           const opt = document.createElement('option');
           opt.value = m.id;
           opt.textContent = m.detail ? `${m.label} · ${m.detail}` : m.label;
+          opt.dataset.badge = m.badge || '';
           group.appendChild(opt);
         }
         model.replaceChildren(...groups.values());
         model.value = msg.selected;
+        renderPicker();
         onModelChanged();
         if (!state.style) {
           setStyle(msg.style);

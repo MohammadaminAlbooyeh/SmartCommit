@@ -343,3 +343,80 @@ input:focus {
 .warn-text {
   color: var(--vscode-editorWarning-foreground, #cca700);
 }
+
+/* Model picker */
+.picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.picker-button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  gap: 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border-radius: var(--radius);
+  text-align: left;
+  font-weight: normal;
+}
+.picker-label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  overflow: hidden;
+}
+.chevron {
+  opacity: 0.7;
+}
+.picker-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--vscode-dropdown-background, var(--vscode-input-background));
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.picker-group {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+.picker-item {
+  display: flex;
+  gap: 8px;
+  padding: 4px 10px 4px 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.picker-item:hover,
+.picker-item:focus {
+  outline: none;
+  background: var(--vscode-list-hoverBackground);
+}
+.picker-item[aria-selected='true'] {
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+.picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.55;
+}

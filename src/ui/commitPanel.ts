@@ -373,7 +373,13 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <p class="intro">Choose the model that rewrites your messages. SmartCommit providers need an API key.</p>
     <label for="model" class="field-label">Model</label>
     <div class="row">
-      <select id="model" title="Model or agent"></select>
+      <select id="model" title="Model or agent" hidden></select>
+      <div class="picker" id="picker">
+        <button id="pickerButton" class="picker-button" aria-haspopup="listbox" aria-expanded="false">
+          <span id="pickerLabel" class="picker-label">Choose a model</span><span class="chevron">▾</span>
+        </button>
+        <div id="pickerList" class="picker-list" role="listbox" hidden></div>
+      </div>
       <button id="refresh" class="icon-button" title="Refresh model list" aria-label="Refresh model list">↻</button>
     </div>
     <div id="sProviderBlock">
