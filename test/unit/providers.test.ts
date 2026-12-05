@@ -57,6 +57,7 @@ suite('providers', () => {
     assert.strictEqual(msg, 'docs: y');
     assert.ok(!captured?.url.includes('secret'));
     assert.strictEqual(sentHeaders()['x-goog-api-key'], 'secret');
+    assert.ok(captured?.url.includes('/models/gemini-flash-latest:generateContent'));
   });
 
   test('Gemini: no candidates gives empty string', async () => {

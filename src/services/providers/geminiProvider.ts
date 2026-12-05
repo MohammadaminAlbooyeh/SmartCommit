@@ -1,6 +1,7 @@
 import { AiProvider, AiProviderOptions } from '../aiProvider';
 
-const DEFAULT_MODEL = 'gemini-1.5-flash';
+// Alias for Google's newest Flash model, so the default never points at a retired model.
+const DEFAULT_MODEL = 'gemini-flash-latest';
 
 export class GeminiProvider implements AiProvider {
   constructor(private options: AiProviderOptions) {}
