@@ -1,6 +1,6 @@
 {
-  "name": "smartcommit",
-  "displayName": "SmartCommit",
+  "name": "noxora-smartcommit",
+  "displayName": "Noxora SmartCommit",
   "description": "AI-powered commit messages, generated instantly from your staged changes.",
   "version": "0.1.0",
   "publisher": "noxora",
