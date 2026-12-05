@@ -1,4 +1,4 @@
-# SmartCommit
+# Commit Ninja
 
 **AI-powered commit messages, generated instantly from your staged changes.**
 
@@ -40,7 +40,7 @@ This extension contributes the following settings:
 
 ## Commit Panel
 
-The **SmartCommit** panel (robot icon in the Activity Bar on the left) has two modes, chosen at the top.
+The **Commit Ninja** panel (robot icon in the Activity Bar on the left) has two modes, chosen at the top.
 
 ### Prompt for agent (default)
 

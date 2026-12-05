@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the "SmartCommit" extension will be documented in this file.
+All notable changes to the "Commit Ninja" extension will be documented in this file.
 
 ## [0.1.0] - 2026-12-05
 
