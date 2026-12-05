@@ -24,7 +24,7 @@ type FromWebview =
   | { type: 'selectModel'; modelId: string }
   | { type: 'improve'; draft: string; modelId: string; style: CommitStyle }
   | { type: 'cancel' }
-  | { type: 'commit'; message: string }
+  | { type: 'commit'; message: string; push?: boolean }
   | { type: 'toScm'; message: string }
   | { type: 'getSettings'; provider: Provider }
   | { type: 'saveSettings'; provider: Provider; apiKey: string; model: string }
@@ -131,7 +131,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         this.running?.cancel();
         return;
       case 'commit':
-        return this.commit(msg.message);
+        return this.commit(msg.message, !!msg.push);
       case 'toScm':
         return this.toScm(msg.message);
       case 'getSettings':
@@ -181,7 +181,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       await this.context.globalState.update(SELECTED_MODEL_KEY, providerModelId(provider));
       await this.sendModels();
       await this.sendSettings(provider);
-      this.post({ type: 'settingsSaved', message: 'Settings saved.' });
+      this.post({ type: 'settingsSaved', message: 'Settings saved.', goHome: true });
     } catch (error) {
       logError('Panel: saving settings failed', error);
       this.post({ type: 'error', message: describeError(error) });
@@ -242,7 +242,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     return truncateDiff(await git.getStagedDiff(config.excludeFiles), config.maxDiffChars);
   }
 
-  private async commit(message: string): Promise<void> {
+  private async commit(message: string, push: boolean): Promise<void> {
     if (!message.trim()) {
       this.post({ type: 'error', message: 'The commit message is empty.' });
       return;
@@ -256,14 +256,30 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'error', message: 'No staged changes to commit. Stage files first.' });
       return;
     }
+    this.post({ type: 'committing', active: true, push });
     try {
       await repo.commit(message.trim());
       this.post({ type: 'committed' });
       this.sendStatus();
-      vscode.window.showInformationMessage('SmartCommit: Changes committed.');
     } catch (error) {
       logError('Panel: commit failed', error);
       this.post({ type: 'error', message: describeError(error) });
+      this.post({ type: 'committing', active: false });
+      return;
+    }
+    if (!push) {
+      this.post({ type: 'committing', active: false });
+      vscode.window.showInformationMessage('SmartCommit: Changes committed.');
+      return;
+    }
+    try {
+      await pushRepository(repo);
+      vscode.window.showInformationMessage('SmartCommit: Changes committed and pushed.');
+    } catch (error) {
+      logError('Panel: push failed', error);
+      this.post({ type: 'error', message: `Committed, but the push failed: ${describeError(error)}` });
+    } finally {
+      this.post({ type: 'committing', active: false });
     }
   }
 
@@ -291,39 +307,21 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
 <link href="${css}" rel="stylesheet">
 </head>
 <body>
+  <div id="homeView">
+  <div class="top-row">
   <header class="status" id="status">
     <span class="dot" id="statusDot"></span>
     <span id="statusText">Looking for a git repository…</span>
   </header>
+  <button id="openSettings" class="icon-button" title="Settings" aria-label="Open settings">⚙</button>
+  </div>
 
   <section>
     <label for="draft" class="section-title">Your message</label>
     <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
   </section>
 
-  <details id="settings" class="settings">
-    <summary class="section-title">Settings</summary>
-    <label for="model" class="field-label">Model</label>
-    <div class="row">
-      <select id="model" title="Model or agent"></select>
-      <button id="refresh" class="icon-button" title="Refresh model list" aria-label="Refresh model list">↻</button>
-    </div>
-    <div id="sProviderBlock">
-    <div id="sKeyBlock">
-      <label for="sKey" class="field-label">API key <span id="sKeyState" class="key-state"></span></label>
-      <div class="row">
-        <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
-        <button id="sClearKey" class="secondary" title="Remove the stored key">Clear</button>
-      </div>
-    </div>
-    <label for="sModel" class="field-label">Model name <span class="key-state">(empty = default)</span></label>
-    <input id="sModel" list="sModelList" autocomplete="off" spellcheck="false">
-    <datalist id="sModelList"></datalist>
-    <button id="sSave" class="primary wide-small">Save</button>
-    <div id="sSaved" class="saved" role="status"></div>
-    </div>
-    <div id="sModelSummary" class="saved"></div>
-  </details>
+  <button id="modelChip" class="model-chip" title="Change model in Settings"><span id="modelChipText">Model</span> <span id="modelChipWarn" class="warn-text"></span></button>
 
   <section>
     <div class="section-title">Style</div>
@@ -353,13 +351,57 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
   </section>
 
   <div class="row actions">
-    <button id="commit" class="primary">✓ Commit</button>
+    <button id="commitPush" class="primary">⇡ Commit &amp; Push</button>
+    <button id="commit" class="secondary">✓ Commit</button>
     <button id="toScm" class="secondary">Send to commit box</button>
+  </div>
+  </div>
+
+  <div id="settingsView" hidden>
+    <div class="page-header">
+      <button id="back" class="icon-button" title="Back" aria-label="Back to home">←</button>
+      <span class="page-title">Settings</span>
+    </div>
+    <p class="intro">Choose the model that rewrites your messages. SmartCommit providers need an API key.</p>
+    <label for="model" class="field-label">Model</label>
+    <div class="row">
+      <select id="model" title="Model or agent"></select>
+      <button id="refresh" class="icon-button" title="Refresh model list" aria-label="Refresh model list">↻</button>
+    </div>
+    <div id="sProviderBlock">
+    <div id="sKeyBlock">
+      <label for="sKey" class="field-label">API key <span id="sKeyState" class="key-state"></span></label>
+      <div class="row">
+        <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+        <button id="sClearKey" class="secondary" title="Remove the stored key">Clear</button>
+      </div>
+    </div>
+    <label for="sModel" class="field-label">Model name <span class="key-state">(empty = default)</span></label>
+    <input id="sModel" list="sModelList" autocomplete="off" spellcheck="false">
+    <datalist id="sModelList"></datalist>
+    <button id="sSave" class="primary wide-small">Save</button>
+    <div id="sSaved" class="saved" role="status"></div>
+    </div>
+    <div id="sModelSummary" class="saved"></div>
+    <button id="done" class="secondary wide-small">Done</button>
   </div>
   <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
   }
+}
+
+/** Pushes the current branch, setting its upstream on the first push. */
+async function pushRepository(repo: GitRepository): Promise<void> {
+  const head = repo.state.HEAD;
+  if (head?.upstream || !head?.name) {
+    return repo.push();
+  }
+  const remote = repo.state.remotes.find((r) => r.name === 'origin') ?? repo.state.remotes[0];
+  if (!remote) {
+    throw new Error('This repository has no remote to push to.');
+  }
+  return repo.push(remote.name, head.name, true);
 }
 
 function describeError(error: unknown): string {

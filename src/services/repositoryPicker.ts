@@ -5,8 +5,11 @@ export interface GitRepository {
   rootUri: vscode.Uri;
   inputBox: { value: string };
   commit(message: string): Promise<void>;
+  push(remoteName?: string, branchName?: string, setUpstream?: boolean): Promise<void>;
   state: {
     indexChanges: unknown[];
+    HEAD?: { name?: string; upstream?: { remote: string; name: string } };
+    remotes: { name: string }[];
     onDidChange: vscode.Event<void>;
   };
 }

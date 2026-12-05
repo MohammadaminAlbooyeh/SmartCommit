@@ -293,3 +293,53 @@ input:focus {
   text-align: center;
   color: var(--vscode-descriptionForeground);
 }
+
+/* Pages */
+[hidden] {
+  display: none !important;
+}
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.top-row .status {
+  flex: 1;
+  min-width: 0;
+}
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.page-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+.intro {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.model-chip {
+  margin-top: 8px;
+  padding: 2px 8px;
+  height: auto;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  border: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+  border-radius: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-chip:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground);
+}
+.warn-text {
+  color: var(--vscode-editorWarning-foreground, #cca700);
+}

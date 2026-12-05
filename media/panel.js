@@ -12,13 +12,16 @@
   const improve = $('improve');
   const improveLabel = $('improveLabel');
   const commit = $('commit');
+  const commitPush = $('commitPush');
   const toScm = $('toScm');
   const error = $('error');
   const counter = $('counter');
   const status = $('status');
   const statusText = $('statusText');
-  const settings = $('settings');
-  const settingsSummary = settings.querySelector('summary');
+  const homeView = $('homeView');
+  const settingsView = $('settingsView');
+  const modelChipText = $('modelChipText');
+  const modelChipWarn = $('modelChipWarn');
   const sProviderBlock = $('sProviderBlock');
   const sKeyBlock = $('sKeyBlock');
   const sKey = $('sKey');
@@ -33,6 +36,7 @@
 
   const SUMMARY_LIMIT = 72;
   let busy = false;
+  let committing = false;
   let staged = 0;
 
   // Keep typed text and choices when the panel is hidden and shown again.
@@ -64,8 +68,10 @@
     improveLabel.textContent = busy ? 'Stop' : 'Improve ✨';
     improve.title = busy ? 'Stop generating' : 'Improve the message with the selected model';
     const message = (result.value || draft.value).trim();
-    commit.disabled = busy || !message || staged === 0;
+    commit.disabled = busy || committing || !message || staged === 0;
     commit.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes with this message';
+    commitPush.disabled = commit.disabled;
+    commitPush.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes, then push them';
     toScm.disabled = busy || !message;
   }
 
@@ -96,6 +102,11 @@
       vscode.postMessage({ type: 'cancel' });
       return;
     }
+    if (missingKey) {
+      showPage('settings');
+      sKey.focus();
+      return;
+    }
     showError();
     vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style });
   });
@@ -114,7 +125,8 @@
     sSaved.textContent = '';
     sKey.value = '';
     const opt = model.selectedOptions[0];
-    settingsSummary.textContent = opt ? `Settings · ${opt.textContent}` : 'Settings';
+    modelChipText.textContent = opt ? `Model: ${opt.textContent}` : 'Choose a model';
+    modelChipWarn.textContent = '';
     sModelSummary.textContent = provider ? '' : 'This model comes from VS Code; it needs no key here.';
     if (provider) {
       vscode.postMessage({ type: 'getSettings', provider });
@@ -122,6 +134,17 @@
       missingKey = false;
     }
   }
+
+  /** @param {'home' | 'settings'} page */
+  function showPage(page) {
+    homeView.hidden = page !== 'home';
+    settingsView.hidden = page !== 'settings';
+    (page === 'home' ? draft : model).focus();
+  }
+  $('openSettings').addEventListener('click', () => showPage('settings'));
+  $('modelChip').addEventListener('click', () => showPage('settings'));
+  $('back').addEventListener('click', () => showPage('home'));
+  $('done').addEventListener('click', () => showPage('home'));
 
   $('sSave').addEventListener('click', () => {
     const provider = selectedProvider();
@@ -140,6 +163,10 @@
     if (e.key === 'Enter') {
       $('sSave').click();
     }
+  });
+  commitPush.addEventListener('click', () => {
+    showError();
+    vscode.postMessage({ type: 'commit', message: result.value || draft.value, push: true });
   });
   commit.addEventListener('click', () => {
     showError();
@@ -209,6 +236,12 @@
         }
         updateButtons();
         break;
+      case 'committing':
+        committing = msg.active;
+        commitPush.textContent = committing && msg.push ? 'Pushing…' : '⇡ Commit & Push';
+        commit.textContent = committing && !msg.push ? 'Committing…' : '✓ Commit';
+        updateButtons();
+        break;
       case 'chunk':
         result.value = msg.text;
         updateCounter();
@@ -237,15 +270,16 @@
         sModelList.replaceChildren(
           ...msg.suggestions.map((/** @type {string} */ m) => Object.assign(document.createElement('option'), { value: m }))
         );
-        if (missingKey) {
-          settings.open = true;
-        }
+        modelChipWarn.textContent = missingKey ? '· API key needed' : '';
         break;
       }
       case 'settingsSaved':
         sKey.value = '';
         sSaved.textContent = msg.message;
         setTimeout(() => (sSaved.textContent = ''), 2500);
+        if (msg.goHome) {
+          showPage('home');
+        }
         break;
       case 'error':
         showError(msg.message);
