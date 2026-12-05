@@ -1,33 +1,30 @@
 import * as vscode from 'vscode';
 import { GitService } from '../services/gitService';
-import { getApiKey, getConfig } from '../services/configService';
-import { buildCommitPrompt } from '../utils/promptBuilder';
+import { CommitStyle, getApiKey, getConfig } from '../services/configService';
+import { buildCommitPrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
 import { logError, logInfo } from '../utils/logger';
-import { AiProvider } from '../services/aiProvider';
-import { OpenAiProvider } from '../services/providers/openaiProvider';
-import { AnthropicProvider } from '../services/providers/anthropicProvider';
-import { GeminiProvider } from '../services/providers/geminiProvider';
+import { createProvider } from '../services/providerFactory';
+import { pickRepository } from '../services/repositoryPicker';
 
-function createProvider(providerName: string, apiKey: string, model?: string): AiProvider {
-  switch (providerName) {
-    case 'openai':
-      return new OpenAiProvider({ apiKey, model });
-    case 'gemini':
-      return new GeminiProvider({ apiKey, model });
-    case 'anthropic':
-    default:
-      return new AnthropicProvider({ apiKey, model });
-  }
+export interface GenerateOptions {
+  /** Overrides the configured commit style for this run. */
+  style?: CommitStyle;
+  /** The SourceControl passed by VS Code when the SCM title button is clicked. */
+  scmArg?: unknown;
 }
 
-export async function generateCommitCommand(context: vscode.ExtensionContext): Promise<void> {
-  const workspaceRoot = GitService.getWorkspaceRoot();
-  if (!workspaceRoot) {
-    vscode.window.showErrorMessage('SmartCommit: No workspace folder open.');
+export async function generateCommitCommand(
+  context: vscode.ExtensionContext,
+  options: GenerateOptions = {}
+): Promise<void> {
+  const repo = await pickRepository(options.scmArg);
+  const repoRoot = repo?.rootUri.fsPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!repoRoot) {
+    vscode.window.showErrorMessage('SmartCommit: No git repository or workspace folder open.');
     return;
   }
 
-  const gitService = new GitService(workspaceRoot);
+  const gitService = new GitService(repoRoot);
 
   if (!(await gitService.isGitRepository())) {
     vscode.window.showErrorMessage('SmartCommit: This workspace is not a git repository.');
@@ -42,7 +39,7 @@ export async function generateCommitCommand(context: vscode.ExtensionContext): P
   const config = getConfig();
   const apiKey = await getApiKey(context, config.provider);
 
-  if (!apiKey) {
+  if (apiKey === undefined) {
     vscode.window.showErrorMessage('SmartCommit: An API key is required to generate commit messages.');
     return;
   }
@@ -54,14 +51,18 @@ export async function generateCommitCommand(context: vscode.ExtensionContext): P
     },
     async () => {
       try {
-        const diff = await gitService.getStagedDiff();
-        const prompt = buildCommitPrompt(diff, config.commitStyle);
-        const provider = createProvider(config.provider, apiKey, config.model);
-        const message = await provider.generateCommitMessage(prompt);
+        const rawDiff = await gitService.getStagedDiff(config.excludeFiles);
+        const diff = truncateDiff(rawDiff, config.maxDiffChars);
+        if (diff.length < rawDiff.length) {
+          logInfo(`Diff truncated from ${rawDiff.length} to ${config.maxDiffChars} characters.`);
+        }
+        const prompt = buildCommitPrompt(diff, options.style ?? config.commitStyle, config.customTemplate);
+        const provider = createProvider(config, apiKey);
+        const message = cleanCommitMessage(await provider.generateCommitMessage(prompt));
 
-        const gitExtension = vscode.extensions.getExtension('vscode.git');
-        const gitApi = gitExtension?.exports?.getAPI(1);
-        const repo = gitApi?.repositories?.[0];
+        if (!message) {
+          throw new Error('The provider returned an empty message.');
+        }
 
         if (repo) {
           repo.inputBox.value = message;
@@ -81,4 +82,17 @@ export async function generateCommitCommand(context: vscode.ExtensionContext): P
       }
     }
   );
+}
+
+export async function regenerateCommitCommand(context: vscode.ExtensionContext, scmArg?: unknown): Promise<void> {
+  const styles: { label: string; style: CommitStyle; detail: string }[] = [
+    { label: 'Conventional', style: 'conventional', detail: 'type(scope): description' },
+    { label: 'Concise', style: 'minimal', detail: 'One short line' },
+    { label: 'Descriptive', style: 'descriptive', detail: 'Summary plus explanatory body' },
+    { label: 'Formal', style: 'formal', detail: 'Precise, imperative, full sentences' },
+  ];
+  const pick = await vscode.window.showQuickPick(styles, { placeHolder: 'SmartCommit: Choose a style' });
+  if (pick) {
+    await generateCommitCommand(context, { style: pick.style, scmArg });
+  }
 }

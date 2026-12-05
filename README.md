@@ -30,9 +30,18 @@ Stop writing "fix stuff" or "update" as your commit message. SmartCommit analyze
 This extension contributes the following settings:
 
 - `smartcommit.provider`: AI provider to use (`openai`, `anthropic`, `gemini`, `ollama`).
-- `smartcommit.apiKey`: Your API key for the selected provider.
-- `smartcommit.commitStyle`: Message style (`conventional`, `descriptive`, `minimal`).
-- `smartcommit.model`: Specific model name (e.g. `gpt-4o-mini`, `claude-sonnet`).
+- `smartcommit.model`: Specific model name (e.g. `gpt-4o-mini`, `claude-sonnet-5-5`, `llama3.1`).
+- `smartcommit.commitStyle`: Message style (`conventional`, `descriptive`, `minimal`, `formal`).
+- `smartcommit.customTemplate`: Your own prompt; `{{diff}}` marks where the staged diff goes.
+- `smartcommit.maxDiffChars`: Largest diff sent to the provider (default 15000 characters); longer diffs are truncated.
+- `smartcommit.excludeFiles`: Glob patterns left out of the diff (lockfiles, minified files and source maps by default).
+- `smartcommit.ollamaUrl`: Address of your local Ollama server (default `http://localhost:11434`).
+
+## Commands
+
+- **SmartCommit: Generate Commit Message**: also the sparkle button in the Source Control panel.
+- **SmartCommit: Regenerate with Different Style**: pick conventional, concise, descriptive or formal.
+- **SmartCommit: Set API Key** / **Clear API Key**: manage keys in VS Code's secure storage.
 
 ## Privacy
 

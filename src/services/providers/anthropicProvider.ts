@@ -30,7 +30,7 @@ export class AnthropicProvider implements AiProvider {
       content: { type: string; text: string }[];
     };
 
-    return data.content
+    return (data.content ?? [])
       .filter((block) => block.type === 'text')
       .map((block) => block.text)
       .join('')

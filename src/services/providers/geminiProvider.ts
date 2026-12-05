@@ -7,11 +7,11 @@ export class GeminiProvider implements AiProvider {
 
   async generateCommitMessage(prompt: string): Promise<string> {
     const model = this.options.model || DEFAULT_MODEL;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${this.options.apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.options.apiKey },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
       }),
@@ -22,9 +22,9 @@ export class GeminiProvider implements AiProvider {
     }
 
     const data = (await response.json()) as {
-      candidates: { content: { parts: { text: string }[] } }[];
+      candidates?: { content: { parts: { text: string }[] } }[];
     };
 
-    return data.candidates[0]?.content?.parts?.map((p) => p.text).join('').trim() ?? '';
+    return data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('').trim() ?? '';
   }
 }

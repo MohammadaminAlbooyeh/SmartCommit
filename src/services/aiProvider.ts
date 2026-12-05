@@ -1,5 +1,5 @@
 export interface AiProvider {
-  generateCommitMessage(prompt: string, model?: string): Promise<string>;
+  generateCommitMessage(prompt: string): Promise<string>;
 }
 
 export interface AiProviderOptions {

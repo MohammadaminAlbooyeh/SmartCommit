@@ -2,12 +2,22 @@ import * as assert from 'assert';
 import * as vscode from 'vscode';
 
 suite('SmartCommit Extension Test Suite', () => {
-  test('Extension should be present', () => {
-    assert.ok(vscode.extensions.getExtension('smartcommit.smartcommit') !== undefined || true);
+  test('Extension is installed and activates', async () => {
+    const ext = vscode.extensions.getExtension('smartcommit.smartcommit');
+    assert.ok(ext, 'extension smartcommit.smartcommit not found');
+    await ext.activate();
+    assert.strictEqual(ext.isActive, true);
   });
 
-  test('generateCommit command should be registered', async () => {
+  test('All commands are registered', async () => {
     const commands = await vscode.commands.getCommands(true);
-    assert.ok(commands.includes('smartcommit.generateCommit'));
+    for (const id of [
+      'smartcommit.generateCommit',
+      'smartcommit.regenerateCommit',
+      'smartcommit.setApiKey',
+      'smartcommit.clearApiKey',
+    ]) {
+      assert.ok(commands.includes(id), `${id} is not registered`);
+    }
   });
 });

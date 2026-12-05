@@ -25,9 +25,9 @@ export class OpenAiProvider implements AiProvider {
     }
 
     const data = (await response.json()) as {
-      choices: { message: { content: string } }[];
+      choices?: { message: { content: string } }[];
     };
 
-    return data.choices[0]?.message?.content?.trim() ?? '';
+    return data.choices?.[0]?.message?.content?.trim() ?? '';
   }
 }

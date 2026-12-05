@@ -11,10 +11,8 @@
     "SCM Providers",
     "Other"
   ],
-  "activationEvents": [
-    "onStartupFinished"
-  ],
-  "main": "./out/extension.js",
+  "activationEvents": [],
+  "main": "./out/src/extension.js",
   "icon": "icon.png",
   "contributes": {
     "commands": [
@@ -22,6 +20,18 @@
         "command": "smartcommit.generateCommit",
         "title": "SmartCommit: Generate Commit Message",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "smartcommit.regenerateCommit",
+        "title": "SmartCommit: Regenerate with Different Style"
+      },
+      {
+        "command": "smartcommit.setApiKey",
+        "title": "SmartCommit: Set API Key"
+      },
+      {
+        "command": "smartcommit.clearApiKey",
+        "title": "SmartCommit: Clear API Key"
       }
     ],
     "menus": {
@@ -30,6 +40,11 @@
           "command": "smartcommit.generateCommit",
           "when": "scmProvider == git",
           "group": "navigation"
+        },
+        {
+          "command": "smartcommit.regenerateCommit",
+          "when": "scmProvider == git",
+          "group": "smartcommit@1"
         }
       ]
     },
@@ -50,14 +65,16 @@
         "smartcommit.apiKey": {
           "type": "string",
           "default": "",
-          "description": "API key for the selected provider (stored securely; prefer using the SecretStorage prompt)."
+          "description": "Deprecated: API key in plain text. Use the \"SmartCommit: Set API Key\" command.",
+          "markdownDeprecationMessage": "Plain-text API keys are insecure. Run **SmartCommit: Set API Key** instead; an existing value is moved to secure storage automatically."
         },
         "smartcommit.commitStyle": {
           "type": "string",
           "enum": [
             "conventional",
             "descriptive",
-            "minimal"
+            "minimal",
+            "formal"
           ],
           "default": "conventional",
           "description": "Style of the generated commit message."
@@ -65,7 +82,38 @@
         "smartcommit.model": {
           "type": "string",
           "default": "",
-          "description": "Specific model name to use (e.g. gpt-4o-mini, claude-sonnet)."
+          "description": "Specific model name (e.g. gpt-4o-mini, claude-sonnet-5-5, llama3.1)."
+        },
+        "smartcommit.customTemplate": {
+          "type": "string",
+          "default": "",
+          "editPresentation": "multilineText",
+          "markdownDescription": "Custom prompt template. Use `{{diff}}` where the staged diff goes. When set, it replaces the built-in style prompt."
+        },
+        "smartcommit.maxDiffChars": {
+          "type": "number",
+          "default": 15000,
+          "minimum": 1000,
+          "description": "Maximum diff size (characters) sent to the AI provider. Larger diffs are truncated."
+        },
+        "smartcommit.excludeFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "package-lock.json",
+            "yarn.lock",
+            "pnpm-lock.yaml",
+            "*.min.js",
+            "*.map"
+          ],
+          "description": "Glob patterns excluded from the diff sent to the AI provider."
+        },
+        "smartcommit.ollamaUrl": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "Base URL of the local Ollama server."
         }
       }
     }
@@ -75,20 +123,21 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src --ext ts",
-    "test": "node ./out/test/runTest.js"
+    "lint": "eslint src test --ext ts",
+    "test": "node ./out/test/runTest.js",
+    "test:unit": "npm run compile && mocha --ui tdd \"out/test/unit/**/*.test.js\""
   },
   "devDependencies": {
-    "@types/vscode": "^1.85.0",
-    "@types/node": "^20.0.0",
     "@types/mocha": "^10.0.0",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/test-electron": "^3.1.0",
     "eslint": "^8.0.0",
-    "typescript": "^5.3.0",
-    "@vscode/test-electron": "^2.3.0",
+    "glob": "^10.3.0",
     "mocha": "^10.2.0",
-    "glob": "^10.3.0"
+    "typescript": "^5.3.0"
   },
   "dependencies": {
     "simple-git": "^3.21.0"
