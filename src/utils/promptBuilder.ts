@@ -51,11 +51,12 @@ export function cleanCommitMessage(raw: string): string {
  * Prompt for the commit panel: rewrite the user's draft (if any) into a good
  * commit message, using the staged diff (if any) as context.
  */
-export function buildImprovePrompt(draft: string, diff: string, style: CommitStyle): string {
-  const lines = [
-    'You are an expert software engineer helping write a git commit message.',
-    STYLE_INSTRUCTIONS[style] ?? STYLE_INSTRUCTIONS.conventional,
-  ];
+export function buildImprovePrompt(draft: string, diff: string, style: CommitStyle, customTemplate = ''): string {
+  // A custom template replaces the style rules; the diff is added below, so its placeholder is dropped.
+  const rules = customTemplate.trim()
+    ? customTemplate.split(DIFF_PLACEHOLDER).join('(the staged diff is given below)').trim()
+    : STYLE_INSTRUCTIONS[style] ?? STYLE_INSTRUCTIONS.conventional;
+  const lines = ['You are an expert software engineer helping write a git commit message.', rules];
   if (draft.trim()) {
     lines.push(
       "Rewrite the user's draft into a clear, well-formed commit message.",

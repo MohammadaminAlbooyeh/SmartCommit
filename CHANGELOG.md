@@ -2,6 +2,24 @@
 
 All notable changes to the "SmartCommit" extension will be documented in this file.
 
+## [0.0.14] - 2026-12-05
+
+### Added
+
+- Prompt for agent mode (the default): rewrites a request in any language into a clear prompt for a coding agent.
+- Send to: hands the prompt to an installed agent. Claude Code, Copilot Chat and opencode receive it in their input; Codex, Cline, Kilo Code, Roo Code, Continue, Gemini Code Assist, Amazon Q, Augment, Qodo Gen, Zencoder, Cody, Windsurf, Tabnine, Blackbox, Antigravity and CodeGeeX get it on the clipboard with their chat opened.
+- Settings page in the panel for the model, the API key and the model name.
+- Faded notes in the model list for free models and models that need a key.
+- Commit & Push button, which sets the upstream on a branch's first push.
+- The panel uses `smartcommit.customTemplate` in place of the style when it is set.
+
+### Fixed
+
+- Provider errors now include the provider's own explanation, not only the HTTP status.
+- An API key typed into the model name field is refused when saving and ignored in settings.
+- The panel no longer waits on a hidden API key prompt; it reports the missing key instead.
+- Provider requests time out after 60 seconds.
+
 ## [0.0.1] - Unreleased
 
 ### Added

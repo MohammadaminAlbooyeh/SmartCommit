@@ -355,6 +355,8 @@
         }
         model.replaceChildren(...groups.values());
         model.value = msg.selected;
+        $('templateNote').hidden = !msg.customTemplate;
+        styleGroup.classList.toggle('overridden', !!msg.customTemplate);
         renderPicker();
         onModelChanged();
         if (!state.style) {

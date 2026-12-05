@@ -89,4 +89,16 @@ suite('providers', () => {
     await assert.rejects(new AnthropicProvider({ apiKey: 'bad' }).generateCommitMessage('p'), /401/);
     await assert.rejects(new OpenAiProvider({ apiKey: 'bad' }).generateCommitMessage('p'), /401/);
   });
+
+  test('HTTP errors include the provider\'s own explanation', async () => {
+    mockFetch({ error: { message: 'API key not valid.' } }, 400);
+    await assert.rejects(new GeminiProvider({ apiKey: 'bad' }).generateCommitMessage('p'), /400.*API key not valid\./);
+  });
+
+  test('requests carry a timeout signal', async () => {
+    mockFetch({ candidates: [] });
+    await new GeminiProvider({ apiKey: 'k' }).generateCommitMessage('p');
+    assert.ok(captured?.init.signal instanceof AbortSignal);
+  });
 });
+

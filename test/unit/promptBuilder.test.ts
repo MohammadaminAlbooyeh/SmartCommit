@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { buildCommitPrompt, buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../../src/utils/promptBuilder';
+import { buildAgentPrompt, buildCommitPrompt, buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../../src/utils/promptBuilder';
 
 suite('promptBuilder', () => {
   const diff = 'diff --git a/x b/x\n+hello';
@@ -66,5 +66,24 @@ suite('promptBuilder', () => {
     assert.ok(prompt.includes('باگ لاگین رو درست کردم'));
     assert.ok(!prompt.includes('```diff'));
     assert.ok(prompt.includes('in English'));
+  });
+
+  test('improve prompt uses a custom template instead of the style', () => {
+    const prompt = buildImprovePrompt('fixed login', diff, 'conventional', 'Use gitmoji. Diff: {{diff}}');
+    assert.ok(prompt.includes('Use gitmoji.'));
+    assert.ok(!prompt.includes('Conventional Commits'));
+    assert.ok(!prompt.includes('{{diff}}'));
+    assert.ok(prompt.includes(diff));
+  });
+
+  test('improve prompt ignores a blank custom template', () => {
+    assert.ok(buildImprovePrompt('fixed login', diff, 'conventional', '  ').includes('Conventional Commits'));
+  });
+
+  test('agent prompt keeps the request and asks for only the rewrite', () => {
+    const prompt = buildAgentPrompt('  salam, khobi?  ');
+    assert.ok(prompt.includes('\nsalam, khobi?\n'));
+    assert.ok(/only the rewritten prompt/.test(prompt));
+    assert.ok(/Do not add requirements/.test(prompt));
   });
 });

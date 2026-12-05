@@ -11,6 +11,7 @@ Stop writing "fix stuff" or "update" as your commit message. SmartCommit analyze
 - 📐 **Conventional Commits format** — Messages follow the `type(scope): description` standard out of the box, with support for custom templates.
 - ✏️ **Editable before commit** — Nothing is committed automatically. Review and tweak the suggestion before confirming.
 - 🎨 **Multiple tone options** — Regenerate with a different style: concise, descriptive, or formal.
+- 🤖 **Prompts for your agent** — Rewrite a rough request into a clear prompt and send it to Claude Code, Copilot Chat, opencode, Codex, Cline and more.
 - 🔒 **Privacy-first** — Your diff is sent only to the provider you choose, never stored by SmartCommit.
 
 ## How It Works
@@ -30,7 +31,7 @@ Stop writing "fix stuff" or "update" as your commit message. SmartCommit analyze
 This extension contributes the following settings:
 
 - `smartcommit.provider`: AI provider to use (`openai`, `anthropic`, `gemini`, `ollama`).
-- `smartcommit.model`: Specific model name (e.g. `gpt-4o-mini`, `claude-sonnet-5-5`, `llama3.1`).
+- `smartcommit.model`: Specific model name (e.g. `gpt-4o-mini`, `claude-sonnet-5-5`, `llama3.1`). An API key typed here by mistake is ignored.
 - `smartcommit.commitStyle`: Message style (`conventional`, `descriptive`, `minimal`, `formal`).
 - `smartcommit.customTemplate`: Your own prompt; `{{diff}}` marks where the staged diff goes.
 - `smartcommit.maxDiffChars`: Largest diff sent to the provider (default 15000 characters); longer diffs are truncated.
@@ -39,12 +40,39 @@ This extension contributes the following settings:
 
 ## Commit Panel
 
-The **SmartCommit** panel (robot icon in the Activity Bar on the left) lets you write the message yourself and have an AI improve it:
+The **SmartCommit** panel (robot icon in the Activity Bar on the left) has two modes, chosen at the top.
 
-1. Write your commit message in your own words, in any language. Leave it empty to write one from the staged diff.
-2. Pick a model: any chat model available in VS Code (such as GitHub Copilot), or the provider from SmartCommit's settings.
-3. Click **Improve ✨** (or press Cmd/Ctrl+Enter). The model sees your draft and the staged diff, and the improved message streams into the panel.
-4. Edit it if you like, then click **Commit**, or **Send to commit box**.
+### Prompt for agent (default)
+
+1. Write what you want from your AI coding agent, in your own words and in any language.
+2. Click **Improve ✨** (or press Cmd/Ctrl+Enter). The model rewrites it as a clear English prompt, keeping your intent without adding anything.
+3. Pick an agent in the **Send to** list and click **Send**. Only agents installed in VS Code are listed:
+
+| Agent | How the prompt arrives |
+|---|---|
+| Claude Code | In the input of the session open for this workspace |
+| Copilot Chat | In the chat input |
+| opencode | Typed into its terminal (it is opened first if needed) |
+| Codex, Cline, Kilo Code, Roo Code, Continue, Gemini Code Assist, Amazon Q, Augment, Qodo Gen, Zencoder, Cody, Windsurf, Tabnine, Blackbox, Antigravity, CodeGeeX | Copied, and the agent's chat is opened: paste with Cmd/Ctrl+V |
+
+Nothing is sent to the agent until you press Enter in it.
+
+### Commit message
+
+1. Stage your changes, then describe them in your own words, in any language. Leave it empty to write a message from the staged diff alone.
+2. Pick a style: **Conventional**, **Concise**, **Descriptive** or **Formal**. When `smartcommit.customTemplate` is set, it is used instead.
+3. Click **Improve ✨**. The model sees your draft and the staged diff.
+4. Edit the result if you like, then click **Commit & Push**, **Commit**, **Send to commit box**, or send it to an agent.
+
+### Settings
+
+Click **⚙** (or the model label under your message) to open the settings page:
+
+- **Model**: any chat model in VS Code (such as GitHub Copilot, which needs no key) or one of SmartCommit's providers. Each entry shows, faded, whether it is free and whether it needs a key.
+- **API key**: for Gemini, Anthropic and OpenAI. Stored in VS Code's secure storage, never in settings.
+- **Model name**: leave empty for the provider's default, or pick one of the suggestions.
+
+Gemini has a free tier: get a key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). A Claude Pro subscription does not include API access; Anthropic keys come from [console.anthropic.com](https://console.anthropic.com).
 
 ## Commands
 

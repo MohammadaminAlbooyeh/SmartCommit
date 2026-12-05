@@ -119,7 +119,13 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     const models = await listModels();
     const saved = this.context.globalState.get<string>(SELECTED_MODEL_KEY);
     const selected = models.some((m) => m.id === saved) ? saved : providerModelId(getConfig().provider);
-    this.post({ type: 'models', models, selected, style: getConfig().commitStyle });
+    this.post({
+      type: 'models',
+      models,
+      selected,
+      style: getConfig().commitStyle,
+      customTemplate: !!getConfig().customTemplate.trim(),
+    });
   }
 
   private async onMessage(msg: FromWebview): Promise<void> {
@@ -226,7 +232,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         if (!draft.trim() && !diff.trim()) {
           throw new Error('Write a draft or stage some changes first.');
         }
-        prompt = buildImprovePrompt(draft, diff, style);
+        prompt = buildImprovePrompt(draft, diff, style, getConfig().customTemplate);
       }
       const result = await runPrompt(
         this.context,
@@ -393,6 +399,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       <button role="radio" data-style="descriptive" title="Summary plus explanatory body">Descriptive</button>
       <button role="radio" data-style="formal" title="Precise, imperative, full sentences">Formal</button>
     </div>
+    <div id="templateNote" class="saved" hidden>Your custom template (smartcommit.customTemplate) is used instead of the style.</div>
   </section>
 
   <button id="improve" class="primary wide">

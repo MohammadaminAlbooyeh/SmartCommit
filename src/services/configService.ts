@@ -1,4 +1,7 @@
 import * as vscode from 'vscode';
+import { looksLikeApiKey } from '../utils/apiKey';
+
+export { looksLikeApiKey };
 
 export type Provider = 'openai' | 'anthropic' | 'gemini' | 'ollama';
 export type CommitStyle = 'conventional' | 'descriptive' | 'minimal' | 'formal';
@@ -108,8 +111,3 @@ export const PROVIDER_MODELS: Record<Provider, { default: string; suggestions: s
   ollama: { default: 'llama3.1', suggestions: ['llama3.1', 'qwen2.5-coder', 'mistral'] },
 };
 
-/** True for text that is an API key or token rather than a model name, e.g. pasted into the wrong field. */
-export function looksLikeApiKey(text: string): boolean {
-  const t = text.trim();
-  return /^(AIza|AQ\.|sk-|ya29\.)/.test(t) || (t.length >= 32 && !/[-:]/.test(t.slice(0, 12)) && /[A-Z]/.test(t) && /\d/.test(t));
-}

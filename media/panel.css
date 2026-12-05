@@ -432,3 +432,7 @@ input:focus {
 .send-row select {
   flex: 0 1 140px;
 }
+
+.segmented.overridden {
+  opacity: 0.5;
+}
