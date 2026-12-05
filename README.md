@@ -39,7 +39,7 @@ This extension contributes the following settings:
 
 ## Commit Panel
 
-The **SmartCommit** panel in the Source Control sidebar lets you write the message yourself and have an AI improve it:
+The **SmartCommit** panel (robot icon in the Activity Bar on the left) lets you write the message yourself and have an AI improve it:
 
 1. Write your commit message in your own words, in any language. Leave it empty to write one from the staged diff.
 2. Pick a model: any chat model available in VS Code (such as GitHub Copilot), or the provider from SmartCommit's settings.

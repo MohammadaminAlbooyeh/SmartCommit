@@ -2,7 +2,7 @@
   "name": "smartcommit",
   "displayName": "SmartCommit",
   "description": "AI-powered commit messages, generated instantly from your staged changes.",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "smartcommit",
   "engines": {
     "vscode": "^1.90.0"
@@ -122,11 +122,20 @@
       }
     },
     "views": {
-      "scm": [
+      "smartcommit": [
         {
           "type": "webview",
           "id": "smartcommit.panel",
-          "name": "SmartCommit"
+          "name": "Commit"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "smartcommit",
+          "title": "SmartCommit",
+          "icon": "media/robot.svg"
         }
       ]
     }
