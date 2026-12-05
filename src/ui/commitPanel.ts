@@ -1,3 +1,6 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   CommitStyle,
@@ -14,8 +17,11 @@ import {
 import { GitService } from '../services/gitService';
 import { listModels, providerModelId, runPrompt } from '../services/modelService';
 import { GitRepository, getGitApi, pickRepository } from '../services/repositoryPicker';
-import { buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
+import { buildAgentPrompt, buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
 import { logError } from '../utils/logger';
+
+/** commit: write a commit message. agent: rewrite a request as a prompt for Claude Code. */
+type PanelMode = 'commit' | 'agent';
 
 const CLAUDE_CODE_ID = 'anthropic.claude-code';
 const SELECTED_MODEL_KEY = 'smartcommit.panel.model';
@@ -24,11 +30,11 @@ type FromWebview =
   | { type: 'ready' }
   | { type: 'refreshModels' }
   | { type: 'selectModel'; modelId: string }
-  | { type: 'improve'; draft: string; modelId: string; style: CommitStyle }
+  | { type: 'improve'; draft: string; modelId: string; style: CommitStyle; mode?: PanelMode }
   | { type: 'cancel' }
   | { type: 'commit'; message: string; push?: boolean }
   | { type: 'toScm'; message: string }
-  | { type: 'toClaude'; message: string }
+  | { type: 'toClaude'; message: string; mode?: PanelMode }
   | { type: 'getSettings'; provider: Provider }
   | { type: 'saveSettings'; provider: Provider; apiKey: string; model: string }
   | { type: 'clearKey'; provider: Provider };
@@ -129,7 +135,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         await this.context.globalState.update(SELECTED_MODEL_KEY, msg.modelId);
         return;
       case 'improve':
-        return this.improve(msg.draft, msg.modelId, msg.style);
+        return this.improve(msg.draft, msg.modelId, msg.style, msg.mode ?? 'commit');
       case 'cancel':
         this.running?.cancel();
         return;
@@ -138,7 +144,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       case 'toScm':
         return this.toScm(msg.message);
       case 'toClaude':
-        return this.toClaude(msg.message);
+        return this.toClaude(msg.message, msg.mode ?? 'commit');
       case 'getSettings':
         return this.sendSettings(msg.provider);
       case 'saveSettings':
@@ -200,17 +206,25 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
-  private async improve(draft: string, modelId: string, style: CommitStyle): Promise<void> {
+  private async improve(draft: string, modelId: string, style: CommitStyle, mode: PanelMode): Promise<void> {
     this.running?.cancel();
     const cts = new vscode.CancellationTokenSource();
     this.running = cts;
     this.post({ type: 'busy', busy: true });
     try {
-      const diff = await this.stagedDiff();
-      if (!draft.trim() && !diff.trim()) {
-        throw new Error('Write a draft or stage some changes first.');
+      let prompt: string;
+      if (mode === 'agent') {
+        if (!draft.trim()) {
+          throw new Error('Write what you want to ask the agent first.');
+        }
+        prompt = buildAgentPrompt(draft);
+      } else {
+        const diff = await this.stagedDiff();
+        if (!draft.trim() && !diff.trim()) {
+          throw new Error('Write a draft or stage some changes first.');
+        }
+        prompt = buildImprovePrompt(draft, diff, style);
       }
-      const prompt = buildImprovePrompt(draft, diff, style);
       const result = await runPrompt(
         this.context,
         modelId,
@@ -219,7 +233,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         cts.token
       );
       if (!cts.token.isCancellationRequested) {
-        const message = cleanCommitMessage(result);
+        const message = mode === 'agent' ? result.trim() : cleanCommitMessage(result);
         if (!message) {
           throw new Error('The model returned an empty message.');
         }
@@ -296,21 +310,24 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
   }
 
   /**
-   * Opens a new Claude Code session with a prompt to commit using this message, for the user to send.
-   * Uses Claude Code's own open command; if that fails, copies the prompt and focuses Claude Code.
+   * Puts the text into the input of the Claude Code session open for this workspace (or a new one), for the user to send.
+   * Uses Claude Code's own open command; if that fails, copies the text and focuses Claude Code.
    */
-  private async toClaude(message: string): Promise<void> {
+  private async toClaude(message: string, mode: PanelMode): Promise<void> {
     if (!message.trim()) {
-      this.post({ type: 'error', message: 'The commit message is empty.' });
+      this.post({ type: 'error', message: 'The message is empty.' });
       return;
     }
     if (!vscode.extensions.getExtension(CLAUDE_CODE_ID)) {
       this.post({ type: 'error', message: 'Claude Code is not installed. Install the "Claude Code" extension first.' });
       return;
     }
-    const prompt = `Commit the staged changes with this commit message:\n\n\`\`\`\n${message.trim()}\n\`\`\``;
+    const prompt =
+      mode === 'agent'
+        ? message.trim()
+        : `Commit the staged changes with this commit message:\n\n\`\`\`\n${message.trim()}\n\`\`\``;
     try {
-      await vscode.commands.executeCommand('claude-vscode.editor.open', undefined, prompt);
+      await vscode.commands.executeCommand('claude-vscode.editor.open', latestClaudeSessionId(), prompt);
     } catch (error) {
       logError('Panel: opening Claude Code with a prompt failed', error);
       await vscode.env.clipboard.writeText(prompt);
@@ -352,14 +369,19 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
   <button id="openSettings" class="icon-button" title="Settings" aria-label="Open settings">⚙</button>
   </div>
 
+  <div class="segmented mode" id="mode" role="radiogroup" aria-label="What to write">
+    <button role="radio" data-mode="agent" title="Rewrite your request as a prompt and send it to Claude Code">Prompt for agent</button>
+    <button role="radio" data-mode="commit" title="Write a commit message for the staged changes">Commit message</button>
+  </div>
+
   <section>
-    <label for="draft" class="section-title">Your message</label>
+    <label for="draft" class="section-title" id="draftLabel">Your message</label>
     <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
   </section>
 
   <button id="modelChip" class="model-chip" title="Change model in Settings"><span id="modelChipText">Model</span> <span id="modelChipWarn" class="warn-text"></span></button>
 
-  <section>
+  <section id="styleSection">
     <div class="section-title">Style</div>
     <div class="segmented" id="style" role="radiogroup" aria-label="Commit style">
       <button role="radio" data-style="conventional" title="type(scope): description">Conventional</button>
@@ -379,14 +401,14 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
 
   <section id="resultSection">
     <div class="result-header">
-      <label for="result" class="section-title">Commit message</label>
+      <label for="result" class="section-title" id="resultLabel">Commit message</label>
       <span id="counter" class="counter"></span>
       <button id="copy" class="icon-button small" title="Copy" aria-label="Copy message">⧉</button>
     </div>
     <textarea id="result" rows="6" dir="auto" placeholder="The improved message appears here. You can edit it before committing."></textarea>
   </section>
 
-  <div class="row actions">
+  <div class="row actions" id="commitActions">
     <button id="commitPush" class="primary">⇡ Commit &amp; Push</button>
     <button id="commit" class="secondary">✓ Commit</button>
     <button id="toScm" class="secondary">Send to commit box</button>
@@ -434,6 +456,28 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
   <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
+  }
+}
+
+/**
+ * Id of the most recently active Claude Code session for this workspace, or undefined for none.
+ * Claude Code keeps each session as ~/.claude/projects/<workspace path with non-alphanumerics as '-'>/<id>.jsonl.
+ */
+function latestClaudeSessionId(): string | undefined {
+  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!root) {
+    return undefined;
+  }
+  const dir = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'));
+  try {
+    const newest = fs
+      .readdirSync(dir)
+      .filter((f) => /^[0-9a-f-]{36}\.jsonl$/.test(f))
+      .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((x, y) => y.t - x.t)[0];
+    return newest?.f.slice(0, -'.jsonl'.length);
+  } catch {
+    return undefined;
   }
 }
 

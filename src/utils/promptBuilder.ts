@@ -80,3 +80,18 @@ export function buildImprovePrompt(draft: string, diff: string, style: CommitSty
   lines.push('', 'Respond with only the commit message, no explanations or markdown formatting.');
   return lines.join('\n');
 }
+
+/** Prompt that turns the user's rough request, in any language, into a clear prompt for a coding agent. */
+export function buildAgentPrompt(draft: string): string {
+  return [
+    'Rewrite the message below into a clear, well-written prompt for an AI coding agent working in the user\'s project.',
+    "Keep the user's intent, tone and every detail they give. Do not add requirements, steps or assumptions they did not state.",
+    'Fix wording, grammar and structure. Write it in English, even if the message is in another language.',
+    'If the message is short or casual (for example a greeting or a quick question), keep the rewrite short and natural too.',
+    '',
+    'Message:',
+    draft.trim(),
+    '',
+    'Respond with only the rewritten prompt, no explanations, quotes or markdown fences.',
+  ].join('\n');
+}

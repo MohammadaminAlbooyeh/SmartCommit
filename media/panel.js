@@ -44,8 +44,43 @@
   draft.value = state.draft || '';
   result.value = state.result || '';
   let style = state.style || 'conventional';
+  /** 'agent': rewrite a request as a prompt for Claude Code. 'commit': write a commit message. */
+  let mode = state.mode || 'agent';
 
-  const save = () => vscode.setState({ draft: draft.value, result: result.value, style });
+  const save = () => vscode.setState({ draft: draft.value, result: result.value, style, mode });
+
+  const toClaude = $('toClaude');
+  function setMode(/** @type {string} */ value) {
+    mode = value;
+    for (const b of $('mode').querySelectorAll('button')) {
+      b.setAttribute('aria-checked', String(b.dataset.mode === value));
+    }
+    const agent = mode === 'agent';
+    $('styleSection').hidden = agent;
+    $('commitActions').hidden = agent;
+    $('draftLabel').textContent = agent ? 'Your request' : 'Your message';
+    $('resultLabel').textContent = agent ? 'Prompt for the agent' : 'Commit message';
+    draft.placeholder = agent
+      ? 'Write what you want from the agent, in any language.'
+      : 'Describe your change in your own words, in any language.\nLeave empty to write one from the staged changes.';
+    result.placeholder = agent
+      ? 'The improved prompt appears here. You can edit it before sending.'
+      : 'The improved message appears here. You can edit it before committing.';
+    toClaude.className = agent ? 'primary' : 'secondary';
+    toClaude.textContent = agent ? '✳ Send to Claude Code' : '✳ Send to Claude';
+    toClaude.title = agent
+      ? 'Put this prompt into the Claude Code session open now, ready to send'
+      : 'Put a prompt to commit with this message into Claude Code';
+    counter.hidden = agent;
+    save();
+    updateButtons();
+  }
+  $('mode').addEventListener('click', (/** @type {MouseEvent} */ e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('button');
+    if (b) {
+      setMode(b.dataset.mode);
+    }
+  });
 
   function setStyle(/** @type {string} */ value) {
     style = value;
@@ -109,7 +144,7 @@
       return;
     }
     showError();
-    vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style });
+    vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style, mode });
   });
   $('refresh').addEventListener('click', () => vscode.postMessage({ type: 'refreshModels' }));
   model.addEventListener('change', () => {
@@ -269,7 +304,7 @@
   });
   $('toClaude').addEventListener('click', () => {
     showError();
-    vscode.postMessage({ type: 'toClaude', message: result.value || draft.value });
+    vscode.postMessage({ type: 'toClaude', message: result.value || draft.value, mode });
   });
   toScm.addEventListener('click', () => vscode.postMessage({ type: 'toScm', message: result.value || draft.value }));
   $('copy').addEventListener('click', async () => {
@@ -401,6 +436,7 @@
   });
 
   setStyle(style);
+  setMode(mode);
   updateCounter();
   updateButtons();
   vscode.postMessage({ type: 'ready' });

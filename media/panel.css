@@ -420,3 +420,8 @@ input:focus {
   font-size: 11px;
   opacity: 0.55;
 }
+
+.segmented.mode {
+  margin-top: 10px;
+  grid-template-columns: 1fr 1fr;
+}
