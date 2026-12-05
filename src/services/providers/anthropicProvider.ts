@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError, fetchWithTimeout } from '../aiProvider';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const API_URL = 'https://api.anthropic.com/v1/messages';
@@ -8,7 +8,7 @@ export class AnthropicProvider implements AiProvider {
   constructor(private options: AiProviderOptions) {}
 
   async generateCommitMessage(prompt: string): Promise<string> {
-    const response = await fetch(API_URL, {
+    const response = await fetchWithTimeout('Anthropic', API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

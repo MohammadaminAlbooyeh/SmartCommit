@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { PROVIDERS, Provider, getApiKey, getConfig } from './configService';
+import { PROVIDERS, Provider, getConfig, getStoredApiKey, providerNeedsKey } from './configService';
 import { createProvider } from './providerFactory';
 
 /** Ids of SmartCommit's own providers look like 'provider:gemini'. */
@@ -88,9 +88,10 @@ export async function runPrompt(
   const config = getConfig();
   // The model setting belongs to the configured provider; other providers use their default.
   const model = provider === config.provider ? config.model : '';
-  const apiKey = await getApiKey(context, provider);
+  // Never open a key prompt from the panel: it appears far from the panel and the request waits on it unseen.
+  const apiKey = providerNeedsKey(provider) ? await getStoredApiKey(context, provider) : '';
   if (apiKey === undefined) {
-    throw new Error(`An API key for ${provider} is required. Run "SmartCommit: Set API Key".`);
+    throw new Error(`No API key saved for ${PROVIDER_LABELS[provider]}. Open Settings (⚙) and add one.`);
   }
   const text = await createProvider({ ...config, provider, model }, apiKey).generateCommitMessage(prompt);
   onChunk(text);

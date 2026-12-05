@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError, fetchWithTimeout } from '../aiProvider';
 
 // Alias for Google's newest Flash model, so the default never points at a retired model.
 const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -10,7 +10,7 @@ export class GeminiProvider implements AiProvider {
     const model = this.options.model || DEFAULT_MODEL;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout('Gemini', url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.options.apiKey },
       body: JSON.stringify({

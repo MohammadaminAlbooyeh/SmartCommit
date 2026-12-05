@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError, fetchWithTimeout } from '../aiProvider';
 
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const API_URL = 'https://api.openai.com/v1/chat/completions';
@@ -7,7 +7,7 @@ export class OpenAiProvider implements AiProvider {
   constructor(private options: AiProviderOptions) {}
 
   async generateCommitMessage(prompt: string): Promise<string> {
-    const response = await fetch(API_URL, {
+    const response = await fetchWithTimeout('OpenAI', API_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

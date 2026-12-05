@@ -1,4 +1,4 @@
-import { AiProvider, apiError } from '../aiProvider';
+import { AiProvider, apiError, fetchWithTimeout } from '../aiProvider';
 
 const DEFAULT_MODEL = 'llama3.1';
 
@@ -14,7 +14,7 @@ export class OllamaProvider implements AiProvider {
     const url = `${this.options.baseUrl.replace(/\/+$/, '')}/api/generate`;
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = await fetchWithTimeout('Ollama', url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
