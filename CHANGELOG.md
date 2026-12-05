@@ -2,7 +2,7 @@
 
 All notable changes to the "SmartCommit" extension will be documented in this file.
 
-## [0.0.14] - 2026-12-05
+## [0.0.15] - 2026-12-05
 
 ### Added
 
