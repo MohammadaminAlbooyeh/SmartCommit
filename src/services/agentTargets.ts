@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { logError, logInfo } from '../utils/logger';
 
 /** A chat agent in VS Code that a prompt can be handed to. */
 interface AgentTarget {
@@ -71,7 +72,9 @@ const TARGETS: AgentTarget[] = [
     extensionId: 'anthropic.claude-code',
     // Internal Claude Code command: (sessionId, initialPrompt). Targets the session open for this workspace.
     send: async (prompt) => {
-      await vscode.commands.executeCommand('claude-vscode.editor.open', latestClaudeSessionId(), prompt);
+      const sessionId = latestClaudeSessionId();
+      logInfo(`Send to Claude Code: session ${sessionId ?? '(none, opens a new one)'}`);
+      await vscode.commands.executeCommand('claude-vscode.editor.open', sessionId, prompt);
       return true;
     },
   },
@@ -125,9 +128,13 @@ export async function sendToAgent(agentId: string, prompt: string): Promise<'ins
   }
   // Always on the clipboard too: an agent that is busy or has text in its input ignores inserted text.
   await vscode.env.clipboard.writeText(prompt);
+  logInfo(`Send to ${target.label}: ${prompt.length} characters, copied to the clipboard`);
   try {
-    return (await target.send(prompt, target.extensionId)) ? 'inserted' : 'copied';
-  } catch {
+    const inserted = await target.send(prompt, target.extensionId);
+    logInfo(`Send to ${target.label}: ${inserted ? 'command ran, text handed to the agent' : 'agent opened, user pastes'}`);
+    return inserted ? 'inserted' : 'copied';
+  } catch (error) {
+    logError(`Send to ${target.label} failed; the prompt is on the clipboard`, error);
     // The agent's command changed or failed: fall back to the clipboard.
     await vscode.env.clipboard.writeText(prompt);
     return 'copied';
@@ -144,6 +151,7 @@ function latestClaudeSessionId(): string | undefined {
     return undefined;
   }
   const dir = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'));
+  logInfo(`Looking for Claude Code sessions in ${dir}`);
   try {
     const newest = fs
       .readdirSync(dir)
