@@ -304,12 +304,12 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     }
     if (!push) {
       this.post({ type: 'committing', active: false });
-      vscode.window.showInformationMessage('SmartCommit: Changes committed.');
+      vscode.window.showInformationMessage('Prompt Ninja: Changes committed.');
       return;
     }
     try {
       await pushRepository(repo);
-      vscode.window.showInformationMessage('SmartCommit: Changes committed and pushed.');
+      vscode.window.showInformationMessage('Prompt Ninja: Changes committed and pushed.');
     } catch (error) {
       logError('Panel: push failed', error);
       this.post({ type: 'error', message: `Committed, but the push failed: ${describeError(error)}` });
@@ -353,7 +353,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       await vscode.commands.executeCommand('workbench.view.scm');
     } else {
       await vscode.env.clipboard.writeText(message.trim());
-      vscode.window.showInformationMessage('SmartCommit: Message copied to clipboard.');
+      vscode.window.showInformationMessage('Prompt Ninja: Message copied to clipboard.');
     }
   }
 
@@ -436,7 +436,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       <button id="back" class="icon-button" title="Back" aria-label="Back to home">←</button>
       <span class="page-title">Settings</span>
     </div>
-    <p class="intro">Choose the model that rewrites your messages. SmartCommit providers need an API key.</p>
+    <p class="intro">Choose the model that rewrites your messages. Prompt Ninja providers need an API key.</p>
     <label for="model" class="field-label">Model</label>
     <div class="row">
       <select id="model" title="Model or agent" hidden></select>

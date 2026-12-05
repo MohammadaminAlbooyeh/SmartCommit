@@ -1,8 +1,8 @@
 {
-  "name": "commit-ninja",
-  "displayName": "Commit Ninja",
-  "description": "AI-powered commit messages, generated instantly from your staged changes.",
-  "version": "0.1.2",
+  "name": "prompt-ninja",
+  "displayName": "Prompt Ninja",
+  "description": "Turn rough notes, in any language, into clear prompts for Claude Code, Copilot and other AI agents, and clean commit messages.",
+  "version": "0.2.0",
   "publisher": "noxora",
   "license": "MIT",
   "repository": {
@@ -14,16 +14,16 @@
   },
   "homepage": "https://github.com/MohammadaminAlbooyeh/SmartCommit#readme",
   "keywords": [
+    "prompt",
+    "prompt engineering",
+    "ai agent",
+    "claude code",
+    "copilot",
+    "opencode",
     "git",
     "commit",
     "commit message",
-    "ai",
-    "conventional commits",
-    "prompt",
-    "claude",
-    "copilot",
-    "gemini",
-    "agent"
+    "conventional commits"
   ],
   "engines": {
     "vscode": "^1.90.0"
@@ -39,24 +39,24 @@
     "commands": [
       {
         "command": "smartcommit.generateCommit",
-        "title": "SmartCommit: Generate Commit Message",
+        "title": "Prompt Ninja: Generate Commit Message",
         "icon": "$(sparkle)"
       },
       {
         "command": "smartcommit.regenerateCommit",
-        "title": "SmartCommit: Regenerate with Different Style"
+        "title": "Prompt Ninja: Regenerate with Different Style"
       },
       {
         "command": "smartcommit.setApiKey",
-        "title": "SmartCommit: Set API Key"
+        "title": "Prompt Ninja: Set API Key"
       },
       {
         "command": "smartcommit.clearApiKey",
-        "title": "SmartCommit: Clear API Key"
+        "title": "Prompt Ninja: Clear API Key"
       },
       {
         "command": "smartcommit.openPanel",
-        "title": "SmartCommit: Open Commit Panel"
+        "title": "Prompt Ninja: Open Panel"
       }
     ],
     "menus": {
@@ -74,7 +74,7 @@
       ]
     },
     "configuration": {
-      "title": "SmartCommit",
+      "title": "Prompt Ninja",
       "properties": {
         "smartcommit.provider": {
           "type": "string",
@@ -90,8 +90,8 @@
         "smartcommit.apiKey": {
           "type": "string",
           "default": "",
-          "description": "Deprecated: API key in plain text. Use the \"SmartCommit: Set API Key\" command.",
-          "markdownDeprecationMessage": "Plain-text API keys are insecure. Run **SmartCommit: Set API Key** instead; an existing value is moved to secure storage automatically."
+          "description": "Deprecated: API key in plain text. Use the \"Prompt Ninja: Set API Key\" command.",
+          "markdownDeprecationMessage": "Plain-text API keys are insecure. Run **Prompt Ninja: Set API Key** instead; an existing value is moved to secure storage automatically."
         },
         "smartcommit.commitStyle": {
           "type": "string",
@@ -147,7 +147,7 @@
         {
           "type": "webview",
           "id": "smartcommit.commitView",
-          "name": "Commit"
+          "name": "Prompt & Commit"
         }
       ]
     },
@@ -155,7 +155,7 @@
       "activitybar": [
         {
           "id": "smartcommit",
-          "title": "SmartCommit",
+          "title": "Prompt Ninja",
           "icon": "media/robot.svg"
         }
       ]

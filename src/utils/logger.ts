@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-const channel = vscode.window.createOutputChannel('SmartCommit');
+const channel = vscode.window.createOutputChannel('Prompt Ninja');
 
 export function logInfo(message: string): void {
   channel.appendLine(`[INFO] ${message}`);

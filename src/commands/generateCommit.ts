@@ -20,19 +20,19 @@ export async function generateCommitCommand(
   const repo = await pickRepository(options.scmArg);
   const repoRoot = repo?.rootUri.fsPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!repoRoot) {
-    vscode.window.showErrorMessage('SmartCommit: No git repository or workspace folder open.');
+    vscode.window.showErrorMessage('Prompt Ninja: No git repository or workspace folder open.');
     return;
   }
 
   const gitService = new GitService(repoRoot);
 
   if (!(await gitService.isGitRepository())) {
-    vscode.window.showErrorMessage('SmartCommit: This workspace is not a git repository.');
+    vscode.window.showErrorMessage('Prompt Ninja: This workspace is not a git repository.');
     return;
   }
 
   if (!(await gitService.hasStagedChanges())) {
-    vscode.window.showWarningMessage('SmartCommit: No staged changes found. Stage some changes first.');
+    vscode.window.showWarningMessage('Prompt Ninja: No staged changes found. Stage some changes first.');
     return;
   }
 
@@ -40,14 +40,14 @@ export async function generateCommitCommand(
   const apiKey = await getApiKey(context, config.provider);
 
   if (apiKey === undefined) {
-    vscode.window.showErrorMessage('SmartCommit: An API key is required to generate commit messages.');
+    vscode.window.showErrorMessage('Prompt Ninja: An API key is required to generate commit messages.');
     return;
   }
 
   await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.SourceControl,
-      title: 'SmartCommit: Generating commit message...',
+      title: 'Prompt Ninja: Generating commit message...',
     },
     async () => {
       try {
@@ -68,14 +68,14 @@ export async function generateCommitCommand(
           repo.inputBox.value = message;
         } else {
           await vscode.env.clipboard.writeText(message);
-          vscode.window.showInformationMessage('SmartCommit: Message copied to clipboard.');
+          vscode.window.showInformationMessage('Prompt Ninja: Message copied to clipboard.');
         }
 
         logInfo('Commit message generated successfully.');
       } catch (error) {
         logError('Failed to generate commit message', error);
         vscode.window.showErrorMessage(
-          `SmartCommit: Failed to generate commit message. ${
+          `Prompt Ninja: Failed to generate commit message. ${
             error instanceof Error ? error.message : String(error)
           }`
         );
@@ -91,7 +91,7 @@ export async function regenerateCommitCommand(context: vscode.ExtensionContext, 
     { label: 'Descriptive', style: 'descriptive', detail: 'Summary plus explanatory body' },
     { label: 'Formal', style: 'formal', detail: 'Precise, imperative, full sentences' },
   ];
-  const pick = await vscode.window.showQuickPick(styles, { placeHolder: 'SmartCommit: Choose a style' });
+  const pick = await vscode.window.showQuickPick(styles, { placeHolder: 'Prompt Ninja: Choose a style' });
   if (pick) {
     await generateCommitCommand(context, { style: pick.style, scmArg });
   }

@@ -23,7 +23,7 @@ export interface ModelChoice {
   label: string;
   /** Shown after the label, e.g. the model name or vendor. Empty for none. */
   detail: string;
-  group: 'SmartCommit' | 'VS Code models';
+  group: 'Prompt Ninja' | 'VS Code models';
   /** Short faded note after the name, e.g. 'free'. Empty for none. */
   badge: string;
 }
@@ -45,7 +45,7 @@ export async function listModels(): Promise<ModelChoice[]> {
     id: providerModelId(p),
     label: PROVIDER_LABELS[p],
     detail: p === config.provider && config.model ? config.model : '',
-    group: 'SmartCommit',
+    group: 'Prompt Ninja',
     badge: PROVIDER_BADGES[p],
   }));
   try {
@@ -79,7 +79,7 @@ export async function runPrompt(
     }
     const response = await model.sendRequest(
       [vscode.LanguageModelChatMessage.User(prompt)],
-      { justification: 'SmartCommit uses this model to improve your commit message.' },
+      { justification: 'Prompt Ninja uses this model to improve your text.' },
       token
     );
     let text = '';

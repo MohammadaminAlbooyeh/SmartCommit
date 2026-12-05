@@ -4,7 +4,7 @@ import { CommitPanelProvider } from './ui/commitPanel';
 import { logInfo } from './utils/logger';
 
 export function activate(context: vscode.ExtensionContext): void {
-  logInfo('SmartCommit extension activated.');
+  logInfo('Prompt Ninja activated.');
   registerCommands(context);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(CommitPanelProvider.viewId, new CommitPanelProvider(context), {

@@ -19,16 +19,16 @@ async function chooseProvider(placeHolder: string): Promise<Provider | undefined
 }
 
 export async function setApiKeyCommand(context: vscode.ExtensionContext): Promise<void> {
-  const provider = await chooseProvider('SmartCommit: Set the API key for which provider?');
+  const provider = await chooseProvider('Prompt Ninja: Set the API key for which provider?');
   if (provider && (await promptAndStoreApiKey(context, provider))) {
-    vscode.window.showInformationMessage(`SmartCommit: ${provider} API key saved.`);
+    vscode.window.showInformationMessage(`Prompt Ninja: ${provider} API key saved.`);
   }
 }
 
 export async function clearApiKeyCommand(context: vscode.ExtensionContext): Promise<void> {
-  const provider = await chooseProvider('SmartCommit: Clear the API key for which provider?');
+  const provider = await chooseProvider('Prompt Ninja: Clear the API key for which provider?');
   if (provider) {
     await clearApiKey(context, provider);
-    vscode.window.showInformationMessage(`SmartCommit: ${provider} API key removed.`);
+    vscode.window.showInformationMessage(`Prompt Ninja: ${provider} API key removed.`);
   }
 }

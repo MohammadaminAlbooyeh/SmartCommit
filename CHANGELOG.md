@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to the "Commit Ninja" extension will be documented in this file.
+All notable changes to the "Prompt Ninja" extension will be documented in this file.
+
+## [0.2.0] - 2026-12-05
+
+### Changed
+
+- Renamed to Prompt Ninja (extension id `noxora.prompt-ninja`); settings keep their `smartcommit.*` names.
+- Sending to an open Claude Code session pastes into its input, because Claude Code ignores a prompt for an open session.
+
+### Added
+
+- Each send to an agent is logged in the Prompt Ninja output channel.
 
 ## [0.1.0] - 2026-12-05
 

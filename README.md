@@ -1,25 +1,27 @@
-# Commit Ninja
+# Prompt Ninja
 
-**AI-powered commit messages, generated instantly from your staged changes.**
+**Turn rough notes, in any language, into clear prompts for your AI agent and clean commit messages.**
 
-Stop writing "fix stuff" or "update" as your commit message. SmartCommit analyzes your staged git diff and generates a clear, conventional commit message in one click — directly inside VS Code's Source Control panel.
+Write what you want the way it comes to mind, in English, Persian or any other language. Prompt Ninja rewrites it into a clear, well-structured prompt and sends it to the coding agent you use: Claude Code, Copilot Chat, opencode, Codex, Cline and more. The same panel turns your staged changes into a clean commit message.
 
 ## Features
 
-- ⚡ **One-click generation** — Click the sparkle icon next to your commit box and get a ready-to-use message.
-- 🔌 **Multi-provider support** — Use OpenAI, Anthropic (Claude), Google Gemini, or a local Ollama model. Bring your own API key.
-- 📐 **Conventional Commits format** — Messages follow the `type(scope): description` standard out of the box, with support for custom templates.
-- ✏️ **Editable before commit** — Nothing is committed automatically. Review and tweak the suggestion before confirming.
-- 🎨 **Multiple tone options** — Regenerate with a different style: concise, descriptive, or formal.
-- 🤖 **Prompts for your agent** — Rewrite a rough request into a clear prompt and send it to Claude Code, Copilot Chat, opencode, Codex, Cline and more.
-- 🔒 **Privacy-first** — Your diff is sent only to the provider you choose, never stored by SmartCommit.
+- 🤖 **Prompts for your agent**: rewrite a rough request into a clear prompt, keeping your intent without adding anything.
+- 📨 **Send to any agent**: Claude Code, Copilot Chat and opencode get the prompt in their input; other agents get it on the clipboard with their chat opened.
+- 🌍 **Any language in, clear English out**: write the way you think.
+- 📐 **Commit messages**: Conventional, Concise, Descriptive or Formal, or your own template, from your words and the staged diff.
+- ⬆️ **Commit & Push**: commit and push in one click, setting the upstream on a branch's first push.
+- 🔌 **Free models included**: Copilot models in VS Code need no key, and Gemini has a free tier. OpenAI, Anthropic and a local Ollama work too.
+- 🔒 **Privacy-first**: your text and diff go only to the model you choose. Keys stay in VS Code's secure storage.
 
 ## How It Works
 
-1. Stage your changes as usual (`git add`).
-2. Click the SmartCommit icon in the Source Control panel.
-3. SmartCommit reads your staged diff and sends it to your selected AI provider.
-4. A suggested commit message appears in the input box — edit if needed, then commit.
+1. Open the **Prompt Ninja** panel (robot icon in the Activity Bar on the left).
+2. Write your request, or describe your staged changes.
+3. Click **Improve ✨**, check the result, and edit it if you like.
+4. Send it to your agent, or commit with it.
+
+You can also click the sparkle icon in the Source Control panel to write a commit message straight from the staged diff.
 
 ## Requirements
 
@@ -40,7 +42,7 @@ This extension contributes the following settings:
 
 ## Commit Panel
 
-The **Commit Ninja** panel (robot icon in the Activity Bar on the left) has two modes, chosen at the top.
+The **Prompt Ninja** panel (robot icon in the Activity Bar on the left) has two modes, chosen at the top.
 
 ### Prompt for agent (default)
 
@@ -68,7 +70,7 @@ Nothing is sent to the agent until you press Enter in it.
 
 Click **⚙** (or the model label under your message) to open the settings page:
 
-- **Model**: any chat model in VS Code (such as GitHub Copilot, which needs no key) or one of SmartCommit's providers. Each entry shows, faded, whether it is free and whether it needs a key.
+- **Model**: any chat model in VS Code (such as GitHub Copilot, which needs no key) or one of Prompt Ninja's own providers (Gemini, Anthropic, OpenAI, Ollama). Each entry shows, faded, whether it is free and whether it needs a key.
 - **API key**: for Gemini, Anthropic and OpenAI. Stored in VS Code's secure storage, never in settings.
 - **Model name**: leave empty for the provider's default, or pick one of the suggestions.
 
@@ -76,14 +78,14 @@ Gemini has a free tier: get a key at [aistudio.google.com/apikey](https://aistud
 
 ## Commands
 
-- **SmartCommit: Generate Commit Message**: also the sparkle button in the Source Control panel.
-- **SmartCommit: Regenerate with Different Style**: pick conventional, concise, descriptive or formal.
-- **SmartCommit: Open Commit Panel**: shows the panel.
-- **SmartCommit: Set API Key** / **Clear API Key**: manage keys in VS Code's secure storage.
+- **Prompt Ninja: Generate Commit Message**: also the sparkle button in the Source Control panel.
+- **Prompt Ninja: Regenerate with Different Style**: pick conventional, concise, descriptive or formal.
+- **Prompt Ninja: Open Panel**: shows the panel.
+- **Prompt Ninja: Set API Key** / **Clear API Key**: manage keys in VS Code's secure storage.
 
 ## Privacy
 
-SmartCommit does not collect, store, or transmit your code to any server other than the AI provider you explicitly configure. API keys are stored securely using VS Code's SecretStorage API.
+Prompt Ninja does not collect, store, or transmit your code to any server other than the AI provider you explicitly configure. API keys are stored securely using VS Code's SecretStorage API.
 
 ## License
 

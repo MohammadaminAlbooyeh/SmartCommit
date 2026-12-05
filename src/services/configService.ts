@@ -53,7 +53,7 @@ async function migrateLegacyKey(context: vscode.ExtensionContext, provider: Prov
       // Setting not defined at this level.
     }
   }
-  vscode.window.showInformationMessage('SmartCommit: Your API key was moved from settings to secure storage.');
+  vscode.window.showInformationMessage('Prompt Ninja: Your API key was moved from settings to secure storage.');
   return legacyKey;
 }
 

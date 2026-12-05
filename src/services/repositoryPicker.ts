@@ -64,7 +64,7 @@ export async function pickRepository(arg?: unknown): Promise<GitRepository | und
       description: repo.rootUri.fsPath,
       repo,
     })),
-    { placeHolder: 'SmartCommit: Choose a repository' }
+    { placeHolder: 'Prompt Ninja: Choose a repository' }
   );
   return choice?.repo;
 }
