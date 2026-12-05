@@ -2,8 +2,29 @@
   "name": "smartcommit",
   "displayName": "SmartCommit",
   "description": "AI-powered commit messages, generated instantly from your staged changes.",
-  "version": "0.0.16",
-  "publisher": "smartcommit",
+  "version": "0.1.0",
+  "publisher": "noxora",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MohammadaminAlbooyeh/SmartCommit"
+  },
+  "bugs": {
+    "url": "https://github.com/MohammadaminAlbooyeh/SmartCommit/issues"
+  },
+  "homepage": "https://github.com/MohammadaminAlbooyeh/SmartCommit#readme",
+  "keywords": [
+    "git",
+    "commit",
+    "commit message",
+    "ai",
+    "conventional commits",
+    "prompt",
+    "claude",
+    "copilot",
+    "gemini",
+    "agent"
+  ],
   "engines": {
     "vscode": "^1.90.0"
   },
