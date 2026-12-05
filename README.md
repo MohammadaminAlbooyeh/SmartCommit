@@ -50,7 +50,7 @@ The **Commit Ninja** panel (robot icon in the Activity Bar on the left) has two 
 
 | Agent | How the prompt arrives |
 |---|---|
-| Claude Code | In the input of the session open for this workspace |
+| Claude Code | Pasted into the input of the open session (a new session gets it filled in) |
 | Copilot Chat | In the chat input |
 | opencode | Typed into its terminal (it is opened first if needed) |
 | Codex, Cline, Kilo Code, Roo Code, Continue, Gemini Code Assist, Amazon Q, Augment, Qodo Gen, Zencoder, Cody, Windsurf, Tabnine, Blackbox, Antigravity, CodeGeeX | Copied, and the agent's chat is opened: paste with Cmd/Ctrl+V |

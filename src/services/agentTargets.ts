@@ -65,18 +65,34 @@ async function sendToOpencode(prompt: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * Puts the prompt (already on the clipboard) into Claude Code's input.
+ * With a session open for this workspace: focuses its input and pastes, because Claude Code refuses
+ * a prompt for an open session ("Session is already open. Your prompt was not applied").
+ * Without one: opens a new session with the prompt filled in.
+ */
+async function sendToClaudeCode(prompt: string): Promise<boolean> {
+  const sessionId = latestClaudeSessionId();
+  if (!sessionId) {
+    logInfo('Send to Claude Code: no session for this workspace, opening a new one with the prompt');
+    await vscode.commands.executeCommand('claude-vscode.editor.open', undefined, prompt);
+    return true;
+  }
+  logInfo(`Send to Claude Code: session ${sessionId} exists, focusing its input and pasting`);
+  // Throws if Claude Code cannot focus its input; then nothing is pasted anywhere else.
+  await vscode.commands.executeCommand('claude-vscode.focus');
+  await new Promise((r) => setTimeout(r, 400));
+  await vscode.commands.executeCommand('editor.action.clipboardPasteAction');
+  return true;
+}
+
 const TARGETS: AgentTarget[] = [
   {
     id: 'claude',
     label: 'Claude Code',
     extensionId: 'anthropic.claude-code',
-    // Internal Claude Code command: (sessionId, initialPrompt). Targets the session open for this workspace.
-    send: async (prompt) => {
-      const sessionId = latestClaudeSessionId();
-      logInfo(`Send to Claude Code: session ${sessionId ?? '(none, opens a new one)'}`);
-      await vscode.commands.executeCommand('claude-vscode.editor.open', sessionId, prompt);
-      return true;
-    },
+    // Claude Code ignores a prompt for a session that is already open, so paste into its input instead.
+    send: sendToClaudeCode,
   },
   {
     id: 'copilot',
