@@ -86,3 +86,23 @@ export async function getApiKey(
 export async function clearApiKey(context: vscode.ExtensionContext, provider: Provider): Promise<void> {
   await context.secrets.delete(`${SECRET_KEY_PREFIX}${provider}`);
 }
+
+/** The stored key for a provider, without prompting. */
+export async function getStoredApiKey(
+  context: vscode.ExtensionContext,
+  provider: Provider
+): Promise<string | undefined> {
+  return context.secrets.get(`${SECRET_KEY_PREFIX}${provider}`);
+}
+
+export async function storeApiKey(context: vscode.ExtensionContext, provider: Provider, apiKey: string): Promise<void> {
+  await context.secrets.store(`${SECRET_KEY_PREFIX}${provider}`, apiKey.trim());
+}
+
+/** The model each provider falls back to when the model setting is empty, and some common alternatives. */
+export const PROVIDER_MODELS: Record<Provider, { default: string; suggestions: string[] }> = {
+  gemini: { default: 'gemini-flash-latest', suggestions: ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-pro-latest'] },
+  anthropic: { default: 'claude-sonnet-5-5', suggestions: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'] },
+  openai: { default: 'gpt-4o-mini', suggestions: ['gpt-4o-mini', 'gpt-4o'] },
+  ollama: { default: 'llama3.1', suggestions: ['llama3.1', 'qwen2.5-coder', 'mistral'] },
+};

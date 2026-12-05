@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const API_URL = 'https://api.anthropic.com/v1/messages';
@@ -23,7 +23,7 @@ export class AnthropicProvider implements AiProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Anthropic API error: ${response.status} ${response.statusText}`);
+      throw await apiError('Anthropic', response);
     }
 
     const data = (await response.json()) as {

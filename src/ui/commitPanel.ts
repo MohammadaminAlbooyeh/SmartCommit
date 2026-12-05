@@ -1,5 +1,15 @@
 import * as vscode from 'vscode';
-import { CommitStyle, getConfig } from '../services/configService';
+import {
+  CommitStyle,
+  PROVIDERS,
+  PROVIDER_MODELS,
+  Provider,
+  clearApiKey,
+  getConfig,
+  getStoredApiKey,
+  providerNeedsKey,
+  storeApiKey,
+} from '../services/configService';
 import { GitService } from '../services/gitService';
 import { listModels, providerModelId, runPrompt } from '../services/modelService';
 import { GitRepository, getGitApi, pickRepository } from '../services/repositoryPicker';
@@ -15,7 +25,10 @@ type FromWebview =
   | { type: 'improve'; draft: string; modelId: string; style: CommitStyle }
   | { type: 'cancel' }
   | { type: 'commit'; message: string }
-  | { type: 'toScm'; message: string };
+  | { type: 'toScm'; message: string }
+  | { type: 'getSettings'; provider: Provider }
+  | { type: 'saveSettings'; provider: Provider; apiKey: string; model: string }
+  | { type: 'clearKey'; provider: Provider };
 
 export class CommitPanelProvider implements vscode.WebviewViewProvider {
   static readonly viewId = 'smartcommit.commitView';
@@ -29,6 +42,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('smartcommit')) {
           this.sendModels();
+          this.sendSettings();
         }
       })
     );
@@ -104,6 +118,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     switch (msg.type) {
       case 'ready':
         this.sendStatus();
+        this.sendSettings();
         return this.sendModels();
       case 'refreshModels':
         return this.sendModels();
@@ -119,6 +134,57 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         return this.commit(msg.message);
       case 'toScm':
         return this.toScm(msg.message);
+      case 'getSettings':
+        return this.sendSettings(msg.provider);
+      case 'saveSettings':
+        return this.saveSettings(msg.provider, msg.apiKey, msg.model);
+      case 'clearKey':
+        if (PROVIDERS.includes(msg.provider)) {
+          await clearApiKey(this.context, msg.provider);
+          this.post({ type: 'settingsSaved', message: 'API key removed.' });
+        }
+        return this.sendSettings(msg.provider);
+    }
+  }
+
+  /** Tells the settings form what is stored for a provider (the configured one by default). */
+  private async sendSettings(provider: Provider = getConfig().provider): Promise<void> {
+    if (!this.view || !PROVIDERS.includes(provider)) {
+      return;
+    }
+    const config = getConfig();
+    this.post({
+      type: 'settings',
+      provider,
+      needsKey: providerNeedsKey(provider),
+      hasKey: providerNeedsKey(provider) && !!(await getStoredApiKey(this.context, provider)),
+      // The model setting belongs to the configured provider only.
+      model: provider === config.provider ? config.model : '',
+      defaultModel: PROVIDER_MODELS[provider].default,
+      suggestions: PROVIDER_MODELS[provider].suggestions,
+    });
+  }
+
+  /** Makes the provider the configured one, with this model, and stores the key if one was typed. */
+  private async saveSettings(provider: Provider, apiKey: string, model: string): Promise<void> {
+    if (!PROVIDERS.includes(provider)) {
+      return;
+    }
+    try {
+      if (apiKey.trim() && providerNeedsKey(provider)) {
+        await storeApiKey(this.context, provider, apiKey);
+      }
+      const settings = vscode.workspace.getConfiguration('smartcommit');
+      await settings.update('provider', provider, vscode.ConfigurationTarget.Global);
+      await settings.update('model', model.trim(), vscode.ConfigurationTarget.Global);
+      // Use the provider just set up for the next Improve.
+      await this.context.globalState.update(SELECTED_MODEL_KEY, providerModelId(provider));
+      await this.sendModels();
+      await this.sendSettings(provider);
+      this.post({ type: 'settingsSaved', message: 'Settings saved.' });
+    } catch (error) {
+      logError('Panel: saving settings failed', error);
+      this.post({ type: 'error', message: describeError(error) });
     }
   }
 
@@ -235,13 +301,29 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
   </section>
 
-  <section>
-    <div class="section-title">Model</div>
+  <details id="settings" class="settings">
+    <summary class="section-title">Settings</summary>
+    <label for="model" class="field-label">Model</label>
     <div class="row">
       <select id="model" title="Model or agent"></select>
       <button id="refresh" class="icon-button" title="Refresh model list" aria-label="Refresh model list">↻</button>
     </div>
-  </section>
+    <div id="sProviderBlock">
+    <div id="sKeyBlock">
+      <label for="sKey" class="field-label">API key <span id="sKeyState" class="key-state"></span></label>
+      <div class="row">
+        <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+        <button id="sClearKey" class="secondary" title="Remove the stored key">Clear</button>
+      </div>
+    </div>
+    <label for="sModel" class="field-label">Model name <span class="key-state">(empty = default)</span></label>
+    <input id="sModel" list="sModelList" autocomplete="off" spellcheck="false">
+    <datalist id="sModelList"></datalist>
+    <button id="sSave" class="primary wide-small">Save</button>
+    <div id="sSaved" class="saved" role="status"></div>
+    </div>
+    <div id="sModelSummary" class="saved"></div>
+  </details>
 
   <section>
     <div class="section-title">Style</div>

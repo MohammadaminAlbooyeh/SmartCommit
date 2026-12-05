@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
 
 // Alias for Google's newest Flash model, so the default never points at a retired model.
 const DEFAULT_MODEL = 'gemini-flash-latest';
@@ -19,7 +19,7 @@ export class GeminiProvider implements AiProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.status} ${response.statusText}`);
+      throw await apiError('Gemini', response);
     }
 
     const data = (await response.json()) as {

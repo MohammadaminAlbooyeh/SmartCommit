@@ -1,4 +1,4 @@
-import { AiProvider } from '../aiProvider';
+import { AiProvider, apiError } from '../aiProvider';
 
 const DEFAULT_MODEL = 'llama3.1';
 
@@ -29,7 +29,7 @@ export class OllamaProvider implements AiProvider {
     }
 
     if (!response.ok) {
-      throw new Error(`Ollama API error: ${response.status} ${response.statusText}`);
+      throw await apiError('Ollama', response);
     }
 
     const data = (await response.json()) as { response?: string };

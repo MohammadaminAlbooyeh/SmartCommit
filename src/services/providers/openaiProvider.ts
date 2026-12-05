@@ -1,4 +1,4 @@
-import { AiProvider, AiProviderOptions } from '../aiProvider';
+import { AiProvider, AiProviderOptions, apiError } from '../aiProvider';
 
 const DEFAULT_MODEL = 'gpt-4o-mini';
 const API_URL = 'https://api.openai.com/v1/chat/completions';
@@ -21,7 +21,7 @@ export class OpenAiProvider implements AiProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`OpenAI API error: ${response.status} ${response.statusText}`);
+      throw await apiError('OpenAI', response);
     }
 
     const data = (await response.json()) as {

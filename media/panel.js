@@ -17,6 +17,19 @@
   const counter = $('counter');
   const status = $('status');
   const statusText = $('statusText');
+  const settings = $('settings');
+  const settingsSummary = settings.querySelector('summary');
+  const sProviderBlock = $('sProviderBlock');
+  const sKeyBlock = $('sKeyBlock');
+  const sKey = $('sKey');
+  const sKeyState = $('sKeyState');
+  const sModel = $('sModel');
+  const sModelList = $('sModelList');
+  const sSaved = $('sSaved');
+  const sModelSummary = $('sModelSummary');
+  const PROVIDER_PREFIX = 'provider:';
+  /** True while the selected provider needs a key and has none stored. */
+  let missingKey = false;
 
   const SUMMARY_LIMIT = 72;
   let busy = false;
@@ -87,7 +100,47 @@
     vscode.postMessage({ type: 'improve', draft: draft.value, modelId: model.value, style });
   });
   $('refresh').addEventListener('click', () => vscode.postMessage({ type: 'refreshModels' }));
-  model.addEventListener('change', () => vscode.postMessage({ type: 'selectModel', modelId: model.value }));
+  model.addEventListener('change', () => {
+    vscode.postMessage({ type: 'selectModel', modelId: model.value });
+    onModelChanged();
+  });
+
+  /** The SmartCommit provider of the selected model, or '' for a VS Code model. */
+  const selectedProvider = () => (model.value.startsWith(PROVIDER_PREFIX) ? model.value.slice(PROVIDER_PREFIX.length) : '');
+
+  function onModelChanged() {
+    const provider = selectedProvider();
+    sProviderBlock.hidden = !provider;
+    sSaved.textContent = '';
+    sKey.value = '';
+    const opt = model.selectedOptions[0];
+    settingsSummary.textContent = opt ? `Settings · ${opt.textContent}` : 'Settings';
+    sModelSummary.textContent = provider ? '' : 'This model comes from VS Code; it needs no key here.';
+    if (provider) {
+      vscode.postMessage({ type: 'getSettings', provider });
+    } else {
+      missingKey = false;
+    }
+  }
+
+  $('sSave').addEventListener('click', () => {
+    const provider = selectedProvider();
+    if (provider) {
+      showError();
+      vscode.postMessage({ type: 'saveSettings', provider, apiKey: sKey.value, model: sModel.value });
+    }
+  });
+  $('sClearKey').addEventListener('click', () => {
+    const provider = selectedProvider();
+    if (provider) {
+      vscode.postMessage({ type: 'clearKey', provider });
+    }
+  });
+  sKey.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+    if (e.key === 'Enter') {
+      $('sSave').click();
+    }
+  });
   commit.addEventListener('click', () => {
     showError();
     vscode.postMessage({ type: 'commit', message: result.value || draft.value });
@@ -129,6 +182,7 @@
         }
         model.replaceChildren(...groups.values());
         model.value = msg.selected;
+        onModelChanged();
         if (!state.style) {
           setStyle(msg.style);
         }
@@ -167,6 +221,31 @@
         updateCounter();
         save();
         updateButtons();
+        break;
+      case 'settings': {
+        if (msg.provider !== selectedProvider()) {
+          break; // stale reply for a provider no longer selected
+        }
+        sKeyBlock.hidden = !msg.needsKey;
+        missingKey = msg.needsKey && !msg.hasKey;
+        sKeyState.textContent = !msg.needsKey ? '' : msg.hasKey ? '✓ saved' : '— not set';
+        sKeyState.classList.toggle('ok', msg.hasKey);
+        sKey.placeholder = msg.hasKey ? 'Stored. Paste a new key to replace it' : 'Paste your API key';
+        $('sClearKey').disabled = !msg.hasKey;
+        sModel.value = msg.model;
+        sModel.placeholder = msg.defaultModel;
+        sModelList.replaceChildren(
+          ...msg.suggestions.map((/** @type {string} */ m) => Object.assign(document.createElement('option'), { value: m }))
+        );
+        if (missingKey) {
+          settings.open = true;
+        }
+        break;
+      }
+      case 'settingsSaved':
+        sKey.value = '';
+        sSaved.textContent = msg.message;
+        setTimeout(() => (sSaved.textContent = ''), 2500);
         break;
       case 'error':
         showError(msg.message);
