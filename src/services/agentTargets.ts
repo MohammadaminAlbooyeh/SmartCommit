@@ -11,14 +11,23 @@ interface AgentTarget {
   extensionId?: string;
   command?: string;
   /** Puts the prompt into the agent's input. Returns false when the user must paste it. */
-  send(prompt: string): Promise<boolean>;
+  send(prompt: string, extensionId?: string): Promise<boolean>;
+}
+
+/** '<view id>.focus' for each view the extension contributes: opens its chat panel without knowing its commands. */
+function viewFocusCommands(extensionId: string): string[] {
+  const views = vscode.extensions.getExtension(extensionId)?.packageJSON?.contributes?.views ?? {};
+  return Object.values(views as Record<string, { id: string }[]>)
+    .flat()
+    .map((v) => `${v.id}.focus`);
 }
 
 /** Copies the prompt and opens the agent's chat: these agents have no command that accepts text. */
-function viaClipboard(focusCommands: string[]): (prompt: string) => Promise<boolean> {
-  return async (prompt) => {
+function viaClipboard(focusCommands: string[] = []): (prompt: string, extensionId?: string) => Promise<boolean> {
+  return async (prompt, extensionId) => {
     await vscode.env.clipboard.writeText(prompt);
-    for (const command of focusCommands) {
+    const fallback = extensionId ? viewFocusCommands(extensionId) : [];
+    for (const command of [...focusCommands, ...fallback]) {
       try {
         await vscode.commands.executeCommand(command);
         break;
@@ -28,6 +37,31 @@ function viaClipboard(focusCommands: string[]): (prompt: string) => Promise<bool
     }
     return false;
   };
+}
+
+const OPENCODE_TERMINAL = 'opencode';
+
+/**
+ * Types the prompt into opencode's input in its terminal, opening opencode first if needed.
+ * Sent as a bracketed paste so line breaks do not submit it.
+ */
+async function sendToOpencode(prompt: string): Promise<boolean> {
+  const find = () => vscode.window.terminals.find((t) => t.name === OPENCODE_TERMINAL);
+  let terminal = find();
+  if (!terminal) {
+    await vscode.commands.executeCommand('opencode.openTerminal');
+    for (let i = 0; i < 20 && !(terminal = find()); i++) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!terminal) {
+      throw new Error('opencode did not open.');
+    }
+    // Give opencode's interface time to start before typing into it.
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  terminal.show();
+  terminal.sendText(`\x1b[200~${prompt}\x1b[201~`, false);
+  return true;
 }
 
 const TARGETS: AgentTarget[] = [
@@ -51,12 +85,25 @@ const TARGETS: AgentTarget[] = [
       return true;
     },
   },
+  { id: 'opencode', label: 'opencode', extensionId: 'sst-dev.opencode', send: sendToOpencode },
   { id: 'codex', label: 'Codex', extensionId: 'openai.chatgpt', send: viaClipboard(['chatgpt.sidebarView.focus', 'chatgpt.openSidebar']) },
   { id: 'cline', label: 'Cline', extensionId: 'saoudrizwan.claude-dev', send: viaClipboard(['cline.focusChatInput', 'claude-dev.SidebarProvider.focus']) },
   { id: 'kilo', label: 'Kilo Code', extensionId: 'kilocode.kilo-code', send: viaClipboard(['kilo-code.SidebarProvider.focus']) },
   { id: 'blackbox', label: 'Blackbox Agent', extensionId: 'blackboxapp.blackboxagent', send: viaClipboard(['blackboxai-dev.SidebarProvider.focus']) },
   { id: 'antigravity', label: 'Antigravity', extensionId: 'google.google-antigravity', send: viaClipboard(['antigravity.panel.focus']) },
   { id: 'codegeex', label: 'CodeGeeX', extensionId: 'aminer.codegeex', send: viaClipboard(['codegeex.chat.focus', 'codegeex-qa.focus']) },
+  // Shown only when installed; their chat view is found from the extension's own manifest.
+  { id: 'roo', label: 'Roo Code', extensionId: 'rooveterinaryinc.roo-cline', send: viaClipboard() },
+  { id: 'continue', label: 'Continue', extensionId: 'continue.continue', send: viaClipboard(['continue.focusContinueInput']) },
+  { id: 'geminiAssist', label: 'Gemini Code Assist', extensionId: 'google.geminicodeassist', send: viaClipboard() },
+  { id: 'amazonq', label: 'Amazon Q', extensionId: 'amazonwebservices.amazon-q-vscode', send: viaClipboard() },
+  { id: 'augment', label: 'Augment', extensionId: 'augment.vscode-augment', send: viaClipboard() },
+  { id: 'qodo', label: 'Qodo Gen', extensionId: 'codium.codium', send: viaClipboard() },
+  { id: 'zencoder', label: 'Zencoder', extensionId: 'zencoderai.zencoder', send: viaClipboard() },
+  { id: 'cody', label: 'Cody', extensionId: 'sourcegraph.cody-ai', send: viaClipboard() },
+  { id: 'windsurf', label: 'Windsurf (Codeium)', extensionId: 'codeium.codeium', send: viaClipboard() },
+  { id: 'tabnine', label: 'Tabnine', extensionId: 'tabnine.tabnine-vscode', send: viaClipboard() },
+  { id: 'blackboxChat', label: 'Blackbox AI', extensionId: 'blackboxapp.blackbox', send: viaClipboard(['blackbox.showChat']) },
 ];
 
 /** The agents installed in this VS Code, in TARGETS order. */
@@ -77,7 +124,7 @@ export async function sendToAgent(agentId: string, prompt: string): Promise<'ins
     throw new Error('Unknown agent. Pick one from the list.');
   }
   try {
-    return (await target.send(prompt)) ? 'inserted' : 'copied';
+    return (await target.send(prompt, target.extensionId)) ? 'inserted' : 'copied';
   } catch {
     // The agent's command changed or failed: fall back to the clipboard.
     await vscode.env.clipboard.writeText(prompt);
