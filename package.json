@@ -2,7 +2,7 @@
   "name": "smartcommit",
   "displayName": "SmartCommit",
   "description": "AI-powered commit messages, generated instantly from your staged changes.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "smartcommit",
   "engines": {
     "vscode": "^1.90.0"
@@ -125,7 +125,7 @@
       "smartcommit": [
         {
           "type": "webview",
-          "id": "smartcommit.panel",
+          "id": "smartcommit.commitView",
           "name": "Commit"
         }
       ]

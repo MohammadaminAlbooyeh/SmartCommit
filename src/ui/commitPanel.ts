@@ -18,7 +18,7 @@ type FromWebview =
   | { type: 'toScm'; message: string };
 
 export class CommitPanelProvider implements vscode.WebviewViewProvider {
-  static readonly viewId = 'smartcommit.panel';
+  static readonly viewId = 'smartcommit.commitView';
 
   private view?: vscode.WebviewView;
   private running?: vscode.CancellationTokenSource;
