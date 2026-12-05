@@ -67,14 +67,24 @@
       ? 'The improved prompt appears here. You can edit it before sending.'
       : 'The improved message appears here. You can edit it before committing.';
     toClaude.className = agent ? 'primary' : 'secondary';
-    toClaude.textContent = agent ? '✳ Send to Claude Code' : '✳ Send to Claude';
-    toClaude.title = agent
-      ? 'Put this prompt into the Claude Code session open now, ready to send'
-      : 'Put a prompt to commit with this message into Claude Code';
+    updateSendLabel();
     counter.hidden = agent;
     save();
     updateButtons();
   }
+  const agentSelect = $('agent');
+  function updateSendLabel() {
+    const name = agentSelect.selectedOptions[0]?.textContent || 'agent';
+    toClaude.textContent = `Send to ${name}`;
+    toClaude.title =
+      mode === 'agent'
+        ? `Put this prompt into ${name}'s chat input, ready to send`
+        : `Ask ${name} to commit with this message`;
+  }
+  agentSelect.addEventListener('change', () => {
+    vscode.postMessage({ type: 'selectAgent', agentId: agentSelect.value });
+    updateSendLabel();
+  });
   $('mode').addEventListener('click', (/** @type {MouseEvent} */ e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest('button');
     if (b) {
@@ -108,7 +118,7 @@
     commitPush.disabled = commit.disabled;
     commitPush.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes, then push them';
     toScm.disabled = busy || !message;
-    $('toClaude').disabled = busy || committing || !message;
+    $('toClaude').disabled = busy || committing || !message || !$('agent').value;
   }
 
   /** @param {string} [text] */
@@ -304,7 +314,8 @@
   });
   $('toClaude').addEventListener('click', () => {
     showError();
-    vscode.postMessage({ type: 'toClaude', message: result.value || draft.value, mode });
+    $('sent').textContent = '';
+    vscode.postMessage({ type: 'toAgent', message: result.value || draft.value, agentId: agentSelect.value, mode });
   });
   toScm.addEventListener('click', () => vscode.postMessage({ type: 'toScm', message: result.value || draft.value }));
   $('copy').addEventListener('click', async () => {
@@ -409,6 +420,21 @@
         modelChipWarn.textContent = missingKey ? '· API key needed' : '';
         break;
       }
+      case 'agents':
+        agentSelect.replaceChildren(
+          ...msg.agents.map((/** @type {{id: string, label: string}} */ a) =>
+            Object.assign(document.createElement('option'), { value: a.id, textContent: a.label })
+          )
+        );
+        agentSelect.value = msg.selected;
+        agentSelect.hidden = msg.agents.length === 0;
+        updateSendLabel();
+        updateButtons();
+        break;
+      case 'sent':
+        $('sent').textContent = msg.message;
+        setTimeout(() => ($('sent').textContent = ''), 6000);
+        break;
       case 'settingsError':
         $('sError').textContent = msg.message;
         $('sError').hidden = false;

@@ -1,6 +1,3 @@
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   CommitStyle,
@@ -14,6 +11,7 @@ import {
   providerNeedsKey,
   storeApiKey,
 } from '../services/configService';
+import { availableAgents, sendToAgent } from '../services/agentTargets';
 import { GitService } from '../services/gitService';
 import { listModels, providerModelId, runPrompt } from '../services/modelService';
 import { GitRepository, getGitApi, pickRepository } from '../services/repositoryPicker';
@@ -23,7 +21,7 @@ import { logError } from '../utils/logger';
 /** commit: write a commit message. agent: rewrite a request as a prompt for Claude Code. */
 type PanelMode = 'commit' | 'agent';
 
-const CLAUDE_CODE_ID = 'anthropic.claude-code';
+const SELECTED_AGENT_KEY = 'smartcommit.panel.agent';
 const SELECTED_MODEL_KEY = 'smartcommit.panel.model';
 
 type FromWebview =
@@ -34,7 +32,8 @@ type FromWebview =
   | { type: 'cancel' }
   | { type: 'commit'; message: string; push?: boolean }
   | { type: 'toScm'; message: string }
-  | { type: 'toClaude'; message: string; mode?: PanelMode }
+  | { type: 'toAgent'; message: string; agentId: string; mode?: PanelMode }
+  | { type: 'selectAgent'; agentId: string }
   | { type: 'getSettings'; provider: Provider }
   | { type: 'saveSettings'; provider: Provider; apiKey: string; model: string }
   | { type: 'clearKey'; provider: Provider };
@@ -127,6 +126,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     switch (msg.type) {
       case 'ready':
         this.sendStatus();
+        this.sendAgents();
         this.sendSettings();
         return this.sendModels();
       case 'refreshModels':
@@ -143,8 +143,11 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         return this.commit(msg.message, !!msg.push);
       case 'toScm':
         return this.toScm(msg.message);
-      case 'toClaude':
-        return this.toClaude(msg.message, msg.mode ?? 'commit');
+      case 'toAgent':
+        return this.toAgent(msg.message, msg.agentId, msg.mode ?? 'commit');
+      case 'selectAgent':
+        await this.context.globalState.update(SELECTED_AGENT_KEY, msg.agentId);
+        return;
       case 'getSettings':
         return this.sendSettings(msg.provider);
       case 'saveSettings':
@@ -309,17 +312,16 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
-  /**
-   * Puts the text into the input of the Claude Code session open for this workspace (or a new one), for the user to send.
-   * Uses Claude Code's own open command; if that fails, copies the text and focuses Claude Code.
-   */
-  private async toClaude(message: string, mode: PanelMode): Promise<void> {
+  private async sendAgents(): Promise<void> {
+    const agents = await availableAgents();
+    const saved = this.context.globalState.get<string>(SELECTED_AGENT_KEY);
+    this.post({ type: 'agents', agents, selected: agents.some((a) => a.id === saved) ? saved : agents[0]?.id ?? '' });
+  }
+
+  /** Hands the text to the chosen agent's chat input, or copies it when the agent cannot take text. */
+  private async toAgent(message: string, agentId: string, mode: PanelMode): Promise<void> {
     if (!message.trim()) {
       this.post({ type: 'error', message: 'The message is empty.' });
-      return;
-    }
-    if (!vscode.extensions.getExtension(CLAUDE_CODE_ID)) {
-      this.post({ type: 'error', message: 'Claude Code is not installed. Install the "Claude Code" extension first.' });
       return;
     }
     const prompt =
@@ -327,12 +329,14 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         ? message.trim()
         : `Commit the staged changes with this commit message:\n\n\`\`\`\n${message.trim()}\n\`\`\``;
     try {
-      await vscode.commands.executeCommand('claude-vscode.editor.open', latestClaudeSessionId(), prompt);
+      const outcome = await sendToAgent(agentId, prompt);
+      this.post({
+        type: 'sent',
+        message: outcome === 'inserted' ? 'Sent to the agent’s input. Press Enter there to send.' : 'Copied. Click the agent’s input and press ⌘V (Ctrl+V), then Enter.',
+      });
     } catch (error) {
-      logError('Panel: opening Claude Code with a prompt failed', error);
-      await vscode.env.clipboard.writeText(prompt);
-      await vscode.commands.executeCommand('claude-vscode.focus').then(undefined, () => undefined);
-      vscode.window.showInformationMessage('SmartCommit: Prompt copied. Paste it into Claude Code.');
+      logError('Panel: sending to agent failed', error);
+      this.post({ type: 'error', message: describeError(error) });
     }
   }
 
@@ -413,9 +417,11 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <button id="commit" class="secondary">✓ Commit</button>
     <button id="toScm" class="secondary">Send to commit box</button>
   </div>
-  <div class="row actions">
-    <button id="toClaude" class="secondary" title="Open Claude Code with a prompt to commit using this message">✳ Send to Claude</button>
+  <div class="row actions send-row">
+    <button id="toClaude" class="secondary">Send</button>
+    <select id="agent" title="Agent to send to" aria-label="Agent to send to"></select>
   </div>
+  <div id="sent" class="saved" role="status"></div>
   </div>
 
   <div id="settingsView" hidden>
@@ -456,28 +462,6 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
   <script nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
-  }
-}
-
-/**
- * Id of the most recently active Claude Code session for this workspace, or undefined for none.
- * Claude Code keeps each session as ~/.claude/projects/<workspace path with non-alphanumerics as '-'>/<id>.jsonl.
- */
-function latestClaudeSessionId(): string | undefined {
-  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  if (!root) {
-    return undefined;
-  }
-  const dir = path.join(os.homedir(), '.claude', 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'));
-  try {
-    const newest = fs
-      .readdirSync(dir)
-      .filter((f) => /^[0-9a-f-]{36}\.jsonl$/.test(f))
-      .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
-      .sort((x, y) => y.t - x.t)[0];
-    return newest?.f.slice(0, -'.jsonl'.length);
-  } catch {
-    return undefined;
   }
 }
 

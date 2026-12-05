@@ -425,3 +425,10 @@ input:focus {
   margin-top: 10px;
   grid-template-columns: 1fr 1fr;
 }
+
+.send-row button {
+  flex: 1 1 auto;
+}
+.send-row select {
+  flex: 0 1 140px;
+}
