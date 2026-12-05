@@ -21,7 +21,8 @@ export function getConfig(): SmartCommitConfig {
   const config = vscode.workspace.getConfiguration('smartcommit');
   return {
     provider: config.get<Provider>('provider', 'anthropic'),
-    model: config.get<string>('model', ''),
+    // A key pasted into the model field must never be sent or shown as a model name.
+    model: looksLikeApiKey(config.get<string>('model', '')) ? '' : config.get<string>('model', ''),
     commitStyle: config.get<CommitStyle>('commitStyle', 'conventional'),
     customTemplate: config.get<string>('customTemplate', ''),
     maxDiffChars: config.get<number>('maxDiffChars', 15000),
@@ -106,3 +107,9 @@ export const PROVIDER_MODELS: Record<Provider, { default: string; suggestions: s
   openai: { default: 'gpt-4o-mini', suggestions: ['gpt-4o-mini', 'gpt-4o'] },
   ollama: { default: 'llama3.1', suggestions: ['llama3.1', 'qwen2.5-coder', 'mistral'] },
 };
+
+/** True for text that is an API key or token rather than a model name, e.g. pasted into the wrong field. */
+export function looksLikeApiKey(text: string): boolean {
+  const t = text.trim();
+  return /^(AIza|AQ\.|sk-|ya29\.)/.test(t) || (t.length >= 32 && !/[-:]/.test(t.slice(0, 12)) && /[A-Z]/.test(t) && /\d/.test(t));
+}

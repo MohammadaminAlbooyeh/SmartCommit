@@ -123,6 +123,7 @@
     const provider = selectedProvider();
     sProviderBlock.hidden = !provider;
     sSaved.textContent = '';
+    $('sError').hidden = true;
     sKey.value = '';
     const opt = model.selectedOptions[0];
     modelChipText.textContent = opt ? `Model: ${opt.textContent}` : 'Choose a model';
@@ -273,7 +274,12 @@
         modelChipWarn.textContent = missingKey ? '· API key needed' : '';
         break;
       }
+      case 'settingsError':
+        $('sError').textContent = msg.message;
+        $('sError').hidden = false;
+        break;
       case 'settingsSaved':
+        $('sError').hidden = true;
         sKey.value = '';
         sSaved.textContent = msg.message;
         setTimeout(() => (sSaved.textContent = ''), 2500);

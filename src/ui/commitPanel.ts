@@ -7,6 +7,7 @@ import {
   clearApiKey,
   getConfig,
   getStoredApiKey,
+  looksLikeApiKey,
   providerNeedsKey,
   storeApiKey,
 } from '../services/configService';
@@ -170,6 +171,13 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     if (!PROVIDERS.includes(provider)) {
       return;
     }
+    if (looksLikeApiKey(model)) {
+      this.post({
+        type: 'settingsError',
+        message: 'That looks like an API key, not a model name. Put it in the API key field and leave Model name empty or use a name like gemini-flash-latest.',
+      });
+      return;
+    }
     try {
       if (apiKey.trim() && providerNeedsKey(provider)) {
         await storeApiKey(this.context, provider, apiKey);
@@ -184,7 +192,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'settingsSaved', message: 'Settings saved.', goHome: true });
     } catch (error) {
       logError('Panel: saving settings failed', error);
-      this.post({ type: 'error', message: describeError(error) });
+      this.post({ type: 'settingsError', message: describeError(error) });
     }
   }
 
@@ -381,6 +389,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <datalist id="sModelList"></datalist>
     <button id="sSave" class="primary wide-small">Save</button>
     <div id="sSaved" class="saved" role="status"></div>
+    <div id="sError" class="error" role="alert" hidden></div>
     </div>
     <div id="sModelSummary" class="saved"></div>
     <button id="done" class="secondary wide-small">Done</button>
