@@ -73,6 +73,7 @@
     commitPush.disabled = commit.disabled;
     commitPush.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes, then push them';
     toScm.disabled = busy || !message;
+    $('toClaude').disabled = busy || committing || !message;
   }
 
   /** @param {string} [text] */
@@ -265,6 +266,10 @@
   commit.addEventListener('click', () => {
     showError();
     vscode.postMessage({ type: 'commit', message: result.value || draft.value });
+  });
+  $('toClaude').addEventListener('click', () => {
+    showError();
+    vscode.postMessage({ type: 'toClaude', message: result.value || draft.value });
   });
   toScm.addEventListener('click', () => vscode.postMessage({ type: 'toScm', message: result.value || draft.value }));
   $('copy').addEventListener('click', async () => {

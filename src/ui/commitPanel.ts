@@ -17,6 +17,7 @@ import { GitRepository, getGitApi, pickRepository } from '../services/repository
 import { buildImprovePrompt, cleanCommitMessage, truncateDiff } from '../utils/promptBuilder';
 import { logError } from '../utils/logger';
 
+const CLAUDE_CODE_ID = 'anthropic.claude-code';
 const SELECTED_MODEL_KEY = 'smartcommit.panel.model';
 
 type FromWebview =
@@ -27,6 +28,7 @@ type FromWebview =
   | { type: 'cancel' }
   | { type: 'commit'; message: string; push?: boolean }
   | { type: 'toScm'; message: string }
+  | { type: 'toClaude'; message: string }
   | { type: 'getSettings'; provider: Provider }
   | { type: 'saveSettings'; provider: Provider; apiKey: string; model: string }
   | { type: 'clearKey'; provider: Provider };
@@ -135,6 +137,8 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         return this.commit(msg.message, !!msg.push);
       case 'toScm':
         return this.toScm(msg.message);
+      case 'toClaude':
+        return this.toClaude(msg.message);
       case 'getSettings':
         return this.sendSettings(msg.provider);
       case 'saveSettings':
@@ -291,6 +295,30 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     }
   }
 
+  /**
+   * Opens a new Claude Code session with a prompt to commit using this message, for the user to send.
+   * Uses Claude Code's own open command; if that fails, copies the prompt and focuses Claude Code.
+   */
+  private async toClaude(message: string): Promise<void> {
+    if (!message.trim()) {
+      this.post({ type: 'error', message: 'The commit message is empty.' });
+      return;
+    }
+    if (!vscode.extensions.getExtension(CLAUDE_CODE_ID)) {
+      this.post({ type: 'error', message: 'Claude Code is not installed. Install the "Claude Code" extension first.' });
+      return;
+    }
+    const prompt = `Commit the staged changes with this commit message:\n\n\`\`\`\n${message.trim()}\n\`\`\``;
+    try {
+      await vscode.commands.executeCommand('claude-vscode.editor.open', undefined, prompt);
+    } catch (error) {
+      logError('Panel: opening Claude Code with a prompt failed', error);
+      await vscode.env.clipboard.writeText(prompt);
+      await vscode.commands.executeCommand('claude-vscode.focus').then(undefined, () => undefined);
+      vscode.window.showInformationMessage('SmartCommit: Prompt copied. Paste it into Claude Code.');
+    }
+  }
+
   private async toScm(message: string): Promise<void> {
     const repo = await pickRepository();
     if (repo) {
@@ -362,6 +390,9 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <button id="commitPush" class="primary">⇡ Commit &amp; Push</button>
     <button id="commit" class="secondary">✓ Commit</button>
     <button id="toScm" class="secondary">Send to commit box</button>
+  </div>
+  <div class="row actions">
+    <button id="toClaude" class="secondary" title="Open Claude Code with a prompt to commit using this message">✳ Send to Claude</button>
   </div>
   </div>
 
