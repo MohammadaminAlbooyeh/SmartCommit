@@ -2,6 +2,14 @@
 
 All notable changes to the "Prompt Ninja" extension will be documented in this file.
 
+## [0.2.1] - 2026-12-06
+
+### Added
+
+- Voice input: record speech in the panel and transcribe it with Gemini or OpenAI, in the spoken language and script.
+- A Copy button for the result.
+- Fonts that draw Persian text well.
+
 ## [0.2.0] - 2026-12-05
 
 ### Changed

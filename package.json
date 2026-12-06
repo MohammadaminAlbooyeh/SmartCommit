@@ -2,7 +2,7 @@
   "name": "prompt-ninja",
   "displayName": "Prompt Ninja",
   "description": "Turn rough notes, in any language, into clear prompts for Claude Code, Copilot and other AI agents, and clean commit messages.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "noxora",
   "license": "MIT",
   "repository": {
