@@ -118,6 +118,7 @@
     commitPush.disabled = commit.disabled;
     commitPush.title = staged === 0 ? 'Stage some changes first' : 'Commit the staged changes, then push them';
     toScm.disabled = busy || !message;
+    $('copyText').disabled = !message;
     $('toClaude').disabled = busy || committing || !message || !$('agent').value;
   }
 
@@ -318,14 +319,68 @@
     vscode.postMessage({ type: 'toAgent', message: result.value || draft.value, agentId: agentSelect.value, mode });
   });
   toScm.addEventListener('click', () => vscode.postMessage({ type: 'toScm', message: result.value || draft.value }));
-  $('copy').addEventListener('click', async () => {
+  /** Copies through the extension: the webview clipboard API is not always allowed. */
+  function copyResult() {
     const text = result.value || draft.value;
     if (text) {
-      await navigator.clipboard.writeText(text);
-      $('copy').textContent = '✓';
-      setTimeout(() => ($('copy').textContent = '⧉'), 1200);
+      vscode.postMessage({ type: 'copy', text });
     }
-  });
+  }
+  $('copy').addEventListener('click', copyResult);
+  $('copyText').addEventListener('click', copyResult);
+
+  // Voice: record in the panel, let the extension transcribe in whatever language was spoken.
+  const mic = $('mic');
+  const voiceStatus = $('voiceStatus');
+  /** @type {MediaRecorder | undefined} */
+  let recorder;
+  let transcribing = false;
+  const setVoice = (/** @type {string} */ text) => (voiceStatus.textContent = text);
+
+  async function toggleRecording() {
+    if (recorder && recorder.state === 'recording') {
+      recorder.stop();
+      return;
+    }
+    if (transcribing) {
+      return;
+    }
+    setVoice('');
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setVoice('Microphone access is blocked in this VS Code panel. Allow the microphone for VS Code in your system privacy settings, then try again.');
+      return;
+    }
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (/** @type {BlobEvent} */ e) => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      mic.classList.remove('recording');
+      mic.textContent = '🎤';
+      const blob = new Blob(chunks, { type: recorder.mimeType });
+      recorder = undefined;
+      if (blob.size === 0) {
+        setVoice('');
+        return;
+      }
+      transcribing = true;
+      setVoice('Transcribing…');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      vscode.postMessage({ type: 'transcribe', audio: btoa(binary), mime: blob.type || 'audio/webm' });
+    };
+    recorder.start();
+    mic.classList.add('recording');
+    mic.textContent = '⏹';
+    setVoice('Listening… click again to stop.');
+  }
+  mic.addEventListener('click', toggleRecording);
 
   draft.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !busy) {
@@ -432,6 +487,25 @@
         agentSelect.hidden = msg.agents.length === 0;
         updateSendLabel();
         updateButtons();
+        break;
+      case 'transcript': {
+        transcribing = false;
+        setVoice('');
+        const sep = draft.value && !/\s$/.test(draft.value) ? ' ' : '';
+        draft.value += sep + msg.text;
+        save();
+        updateButtons();
+        draft.focus();
+        break;
+      }
+      case 'voiceError':
+        transcribing = false;
+        setVoice('');
+        showError(msg.message);
+        break;
+      case 'copied':
+        $('sent').textContent = 'Copied. Paste it anywhere with ⌘V (Ctrl+V).';
+        setTimeout(() => ($('sent').textContent = ''), 4000);
         break;
       case 'sent':
         $('sent').textContent = msg.message;

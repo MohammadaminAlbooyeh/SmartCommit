@@ -436,3 +436,32 @@ input:focus {
 .segmented.overridden {
   opacity: 0.5;
 }
+
+/* Voice input */
+.draft-wrap {
+  position: relative;
+}
+.draft-wrap textarea {
+  padding-right: 34px;
+}
+.mic {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.mic.recording {
+  background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+  animation: pulse 1s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* Persian/Arabic text: fonts that draw the script well, whichever direction the text runs. */
+textarea {
+  font-family: var(--vscode-font-family), 'Vazirmatn', Tahoma, 'Noto Naskh Arabic', sans-serif;
+}
+#result {
+  font-family: var(--vscode-editor-font-family), 'Vazirmatn', Tahoma, 'Noto Naskh Arabic', monospace;
+}

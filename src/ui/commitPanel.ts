@@ -12,6 +12,7 @@ import {
   storeApiKey,
 } from '../services/configService';
 import { availableAgents, sendToAgent } from '../services/agentTargets';
+import { transcribe } from '../services/transcribeService';
 import { GitService } from '../services/gitService';
 import { listModels, providerModelId, runPrompt } from '../services/modelService';
 import { GitRepository, getGitApi, pickRepository } from '../services/repositoryPicker';
@@ -30,6 +31,8 @@ type FromWebview =
   | { type: 'selectModel'; modelId: string }
   | { type: 'improve'; draft: string; modelId: string; style: CommitStyle; mode?: PanelMode }
   | { type: 'cancel' }
+  | { type: 'transcribe'; audio: string; mime: string }
+  | { type: 'copy'; text: string }
   | { type: 'commit'; message: string; push?: boolean }
   | { type: 'toScm'; message: string }
   | { type: 'toAgent'; message: string; agentId: string; mode?: PanelMode }
@@ -142,6 +145,12 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
         return;
       case 'improve':
         return this.improve(msg.draft, msg.modelId, msg.style, msg.mode ?? 'commit');
+      case 'transcribe':
+        return this.transcribeVoice(msg.audio, msg.mime);
+      case 'copy':
+        await vscode.env.clipboard.writeText(msg.text);
+        this.post({ type: 'copied' });
+        return;
       case 'cancel':
         this.running?.cancel();
         return;
@@ -259,6 +268,19 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
       }
       cts.dispose();
       this.post({ type: 'busy', busy: false });
+    }
+  }
+
+  private async transcribeVoice(audio: string, mime: string): Promise<void> {
+    try {
+      const text = await transcribe(this.context, audio, mime);
+      if (!text) {
+        throw new Error('No speech was heard. Try again a bit closer to the microphone.');
+      }
+      this.post({ type: 'transcript', text });
+    } catch (error) {
+      logError('Panel: transcription failed', error);
+      this.post({ type: 'voiceError', message: describeError(error) });
     }
   }
 
@@ -386,7 +408,11 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
 
   <section>
     <label for="draft" class="section-title" id="draftLabel">Your message</label>
-    <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
+    <div class="draft-wrap">
+      <textarea id="draft" rows="4" dir="auto" placeholder="Describe your change in your own words, in any language.&#10;Leave empty to write one from the staged changes."></textarea>
+      <button id="mic" class="icon-button mic" title="Speak in any language (Persian, Italian, English…)" aria-label="Record voice">🎤</button>
+    </div>
+    <div id="voiceStatus" class="saved" role="status"></div>
   </section>
 
   <button id="modelChip" class="model-chip" title="Change model in Settings"><span id="modelChipText">Model</span> <span id="modelChipWarn" class="warn-text"></span></button>
@@ -425,6 +451,7 @@ export class CommitPanelProvider implements vscode.WebviewViewProvider {
     <button id="toScm" class="secondary">Send to commit box</button>
   </div>
   <div class="row actions send-row">
+    <button id="copyText" class="secondary" title="Copy the text to paste anywhere">⧉ Copy</button>
     <button id="toClaude" class="secondary">Send</button>
     <select id="agent" title="Agent to send to" aria-label="Agent to send to"></select>
   </div>
